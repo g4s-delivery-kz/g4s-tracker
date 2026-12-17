@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G4S Cash Solutions Казахстан</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            g4s: {
+              dark: '#1E2124',
+              red: '#E30613'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #e9edf2;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+
+    @keyframes livePulseRing {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      70%, 100% { transform: scale(2.2); opacity: 0; }
+    }
+    .live-dot-ring {
+      animation: livePulseRing 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    @keyframes cancelBlink {
+      0%, 100% {
+        background-color: #E30613;
+        color: #ffffff;
+        box-shadow: 0 0 22px rgba(227, 6, 19, 0.75);
+      }
+      50% {
+        background-color: #7f1d1d;
+        color: #fee2e2;
+        box-shadow: 0 0 6px rgba(227, 6, 19, 0.25);
+      }
+    }
+    .status-cancel-blink {
+      animation: cancelBlink 0.85s ease-in-out infinite;
+    }
+
+    .g4s-truck-wrapper {
+      width: 60px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      transition: transform 0.25s linear;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+      will-change: transform;
+    }
+
+    .leaflet-marker-icon.g4s-point-pin {
+      background: transparent;
+      border: none;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-900 flex flex-col h-screen">
+
+  <!-- ВЕРХНЯЯ ШАПКА -->
+  <header class="h-14 bg-g4s-dark text-white px-3 sm:px-5 flex items-center justify-between gap-3 shrink-0 z-[1000] shadow-md">
+    <div class="flex items-center gap-3 min-w-0">
+      <!-- Логотип G4S -->
+      <div class="bg-g4s-red px-2.5 py-1 rounded-lg font-black text-base tracking-tight shrink-0 shadow">
+        G4S
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 id="headerCountryTitle" class="text-sm sm:text-base font-bold leading-tight truncate">Cash Solutions · Казахстан</h1>
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold border border-emerald-400/30">
+            <span class="relative flex h-2 w-2">
+              <span class="live-dot-ring absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+            </span>
+            LIVE
+          </span>
+        </div>
+        <p id="headerSubtitle" class="text-[11px] text-gray-400 truncate">Онлайн-мониторинг инкассационной доставки</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btnAdminAuth" onclick="handleAdminAuthClick()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 transition cursor-pointer">
+        <span id="adminBtnText">Вход для админа</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ОСНОВНОЙ КОНТЕЙНЕР -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">
+
+    <!-- ЛЕВАЯ ЧАСТЬ: КАРТА -->
+    <div class="relative flex-1 min-h-[48vh] lg:min-h-0 bg-gray-200">
+      <div id="map"></div>
+
+      <!-- Переключатель слоёв карты -->
+      <div class="absolute top-3 right-3 z-[500] flex items-center bg-white/95 p-1 rounded-xl shadow-md border border-gray-200 gap-1">
+        <button id="layerBtnScheme" onclick="setMapLayer('scheme')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-g4s-dark text-white transition cursor-pointer">
+          Схема
+        </button>
+        <button id="layerBtnSatellite" onclick="setMapLayer('satellite')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-gray-700 hover:bg-gray-100 transition cursor-pointer">
+          Спутник
+        </button>
+        <button id="layerBtnLight" onclick="setMapLayer('light')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-gray-700 hover:bg-gray-100 transition cursor-pointer">
+          Светлая
+        </button>
+      </div>
+
+      <!-- Панель быстрого перехода по городам -->
+      <div id="quickCitiesBar" class="hidden sm:flex absolute top-3 left-3 right-52 z-[500] items-center gap-1 overflow-x-auto custom-scroll bg-white/90 px-2 py-1 rounded-xl shadow border border-gray-200 w-fit max-w-[calc(100%-230px)]"></div>
+
+      <!-- Нижние кнопки управления видом карты -->
+      <div class="absolute bottom-3 left-3 z-[500] flex flex-wrap items-center gap-1.5">
+        <button id="btnFitRoute" onclick="fitRouteBounds()" class="px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white text-gray-800 text-xs font-semibold shadow-md border border-gray-200 transition cursor-pointer">
+          📍 По маршруту
+        </button>
+        <button id="btnFitCountry" onclick="fitCountry()" class="px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white text-gray-800 text-xs font-semibold shadow-md border border-gray-200 transition cursor-pointer">
+          🗺 Весь Казахстан
+        </button>
+        <button id="btnAutoFollow" onclick="toggleAutoFollow()" class="px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white text-gray-800 text-xs font-semibold shadow-md border border-gray-200 transition cursor-pointer">
+          ● Авто-следование
+        </button>
+      </div>
+    </div>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ: ИНФО О РЕЙСЕ И АДМИНКА -->
+    <aside class="w-full lg:w-[390px] xl:w-[410px] bg-white border-t lg:border-t-0 lg:border-l border-gray-200 flex flex-col max-h-[52vh] lg:max-h-full shrink-0 shadow-lg z-[600]">
+
+      <!-- Заголовок панели -->
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between shrink-0 bg-gray-50/70">
+        <div>
+          <div id="lblOrderTitle" class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Рейс / Отправление</div>
+          <div id="viewOrderId" class="text-sm font-extrabold text-g4s-dark">KZ-G4S-4821</div>
+        </div>
+        <span id="viewStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-g4s-red border border-red-200">
+          В пути
+        </span>
+      </div>
+
+      <!-- Прокручиваемое содержимое -->
+      <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-3.5">
+
+        <!-- РЕЖИМ КЛИЕНТА -->
+        <div id="clientViewPanel" class="space-y-3.5">
+
+          <!-- БОЛЬШАЯ МИГАЮЩАЯ ПЛАШКА ОТМЕНЫ -->
+          <div id="viewCancelBanner" class="hidden rounded-2xl p-4 text-center border-2 border-red-700 status-cancel-blink shadow-lg">
+            <div id="lblCancelTitle" class="text-xl font-black tracking-wider uppercase">⛔ ОТМЕНА РЕЙСА</div>
+            <div id="lblCancelSub" class="text-xs font-bold mt-1 opacity-95">Доставка отменена · Бронеавтомобиль возвращается в Точку А</div>
+          </div>
+
+          <!-- Важная информация для клиента -->
+          <div id="viewImportantAlert" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3 flex items-start gap-2.5">
+            <span class="text-base leading-none shrink-0 mt-0.5">⚠️</span>
+            <div class="min-w-0">
+              <div id="lblImportantTitle" class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Важная информация</div>
+              <div id="viewImportantText" class="text-xs font-semibold text-amber-900 mt-0.5 leading-snug break-words"></div>
+            </div>
+          </div>
+
+          <!-- Маршрут А -> Б -->
+          <div class="bg-gray-50 rounded-xl border border-gray-200 p-3 space-y-2.5">
+            <div class="flex items-start gap-2.5">
+              <div class="w-6 h-6 rounded-full bg-g4s-dark text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">А</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <div id="lblFrom" class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Откуда</div>
+                  <div id="viewDepartureTime" class="text-[10px] font-semibold text-gray-500"></div>
+                </div>
+                <div id="viewPointA" class="text-sm font-bold text-g4s-dark truncate">Алматы</div>
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <div class="w-6 h-6 rounded-full bg-g4s-red text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">Б</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <div id="lblTo" class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Куда</div>
+                  <div id="viewArrivalTime" class="text-[10px] font-semibold text-g4s-red"></div>
+                </div>
+                <div id="viewPointB" class="text-sm font-bold text-g4s-dark truncate">Астана</div>
+              </div>
+            </div>
+            <div class="pt-1">
+              <div class="flex justify-between text-[11px] font-semibold text-gray-500 mb-1">
+                <span id="viewProgressText">Прогресс: 0%</span>
+                <span id="viewDistanceText">0 / 0 км</span>
+              </div>
+              <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                <div id="viewProgressBar" class="h-full bg-g4s-red rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Телеметрия LIVE -->
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-white rounded-xl border border-gray-200 p-2.5">
+              <div id="lblSpeed" class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Скорость</div>
+              <div id="viewSpeed" class="text-sm font-extrabold text-g4s-dark mt-0.5">0 км/ч</div>
+            </div>
+            <div class="bg-white rounded-xl border border-gray-200 p-2.5">
+              <div id="lblEta" class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Прибытие (ETA)</div>
+              <div id="viewEta" class="text-sm font-extrabold text-g4s-dark mt-0.5">—</div>
+            </div>
+            <div class="bg-white rounded-xl border border-gray-200 p-2.5 col-span-2 flex items-center justify-between">
+              <div>
+                <div id="lblCoords" class="text-[10px] font-bold uppercase tracking-wider text-gray-400">GPS-координаты</div>
+                <div id="viewCoords" class="text-xs font-mono font-semibold text-gray-700 mt-0.5">—</div>
+              </div>
+              <div class="text-right">
+                <div id="lblUpdated" class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Обновлено</div>
+                <div id="viewUpdated" class="text-xs font-semibold text-emerald-600 mt-0.5">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Информация об экипаже и грузе -->
+          <div class="bg-white rounded-xl border border-gray-200 p-3 space-y-1.5 text-xs">
+            <div class="flex justify-between gap-2">
+              <span id="lblCrew" class="text-gray-400 font-medium">Экипаж / ТС</span>
+              <span id="viewTruck" class="font-bold text-g4s-dark text-right">Броневик G4S #07</span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span id="lblComment" class="text-gray-400 font-medium">Комментарий</span>
+              <span id="viewNote" class="font-semibold text-gray-700 text-right">Сопровождение в штатном режиме</span>
+            </div>
+          </div>
+
+          <!-- Компактный фотоотчет / Фото экипажа -->
+          <div class="bg-white rounded-xl border border-gray-200 p-2.5 flex items-center gap-3">
+            <div id="viewPhotoContainer" onclick="openPhotoLightbox()" class="relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 w-24 h-16 shrink-0 cursor-pointer group">
+              <img id="viewPhotoImg" src="" alt="Фото инкассационной доставки G4S" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <div id="lblPhotoTitle" class="text-xs font-bold uppercase tracking-wider text-gray-500">Фотоотчёт / экипаж</div>
+              <div id="lblPhotoHint" class="text-[11px] text-gray-400 mt-0.5 leading-snug">Нажмите на миниатюру для увеличения</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- РЕЖИМ АДМИНИСТРАТОРА (СКРЫТ ДО ВВОДА ПАРОЛЯ fog) -->
+        <div id="adminEditPanel" class="hidden space-y-3 text-xs border-t border-gray-200 pt-3">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold uppercase tracking-wider text-g4s-red">Панель администратора</span>
+            <button onclick="logoutAdmin()" class="text-[11px] font-semibold text-gray-500 hover:text-gray-800 underline cursor-pointer">
+              Выйти
+            </button>
+          </div>
+
+          <!-- Выбор страны и языка карты -->
+          <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2">
+            <div class="font-bold uppercase tracking-wider text-gray-500">Страна / Карта и язык</div>
+            <select id="editCountrySelect" onchange="onCountryChange(this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white font-semibold">
+              <option value="kz">🇰🇿 Казахстан (Русский)</option>
+              <option value="ge">🇬🇪 Грузия (ქართული)</option>
+              <option value="hr">🇭🇷 Хорватия (Hrvatski)</option>
+              <option value="me">🇲🇪 Черногория (Crnogorski)</option>
+              <option value="rs">🇷🇸 Сербия (Српски)</option>
+            </select>
+          </div>
+
+          <!-- Управление движением -->
+          <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2">
+            <div class="font-bold uppercase tracking-wider text-gray-500">Управление движением</div>
+            <div class="flex items-center gap-2">
+              <button id="btnPlayPause" onclick="togglePlayPause()" class="flex-1 px-3 py-1.5 rounded-lg bg-g4s-dark hover:bg-black text-white font-bold transition cursor-pointer">
+                Пауза
+              </button>
+              <button onclick="resetTrip()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-gray-100 text-gray-700 font-semibold border border-gray-300 transition cursor-pointer">
+                В начало
+              </button>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-gray-500 mb-1">
+                <span>Позиция на маршруте</span>
+                <span id="editProgressLabel">0%</span>
+              </div>
+              <input id="editProgressSlider" type="range" min="0" max="100" step="0.5" value="0" oninput="onProgressSliderInput(this.value)" class="w-full accent-g4s-red cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Расписание (реальное время) -->
+          <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2">
+            <div class="font-bold uppercase tracking-wider text-gray-500">Расписание (реальное время)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Выезд</label>
+                <input id="editDepartureInput" type="datetime-local" onchange="saveScheduleFromForm()" class="w-full px-2 py-1 rounded-lg border border-gray-300 bg-white text-[11px]" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Прибытие</label>
+                <input id="editArrivalInput" type="datetime-local" onchange="saveScheduleFromForm()" class="w-full px-2 py-1 rounded-lg border border-gray-300 bg-white text-[11px]" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer pt-0.5">
+              <input id="editRealTimeCheckbox" type="checkbox" onchange="saveScheduleFromForm()" class="accent-g4s-red rounded" />
+              <span class="text-[11px] font-semibold text-gray-700">Двигать машину строго по реальному времени</span>
+            </label>
+          </div>
+
+          <!-- Точки маршрута -->
+          <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2">
+            <div class="font-bold uppercase tracking-wider text-gray-500">Точки маршрута</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Город А</label>
+                <select id="editPointASelect" onchange="onSelectCity('A', this.value)" class="w-full px-2 py-1.5 rounded-lg border border-gray-300 bg-white font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Город Б</label>
+                <select id="editPointBSelect" onchange="onSelectCity('B', this.value)" class="w-full px-2 py-1.5 rounded-lg border border-gray-300 bg-white font-semibold"></select>
+              </div>
+            </div>
+            <div class="space-y-1.5 pt-1">
+              <div class="flex gap-1.5">
+                <input id="editAddressAInput" type="text" placeholder="Адрес Точки А вручную..." onkeydown="if(event.key==='Enter') searchManualAddress('A')" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-gray-300 bg-white" />
+                <button onclick="searchManualAddress('A')" class="px-2.5 py-1.5 rounded-lg bg-g4s-dark text-white font-semibold cursor-pointer">Найти</button>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="editAddressBInput" type="text" placeholder="Адрес Точки Б вручную..." onkeydown="if(event.key==='Enter') searchManualAddress('B')" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-gray-300 bg-white" />
+                <button onclick="searchManualAddress('B')" class="px-2.5 py-1.5 rounded-lg bg-g4s-dark text-white font-semibold cursor-pointer">Найти</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Данные рейса -->
+          <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2">
+            <div class="font-bold uppercase tracking-wider text-gray-500">Данные рейса</div>
+            <div>
+              <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Статус рейса</label>
+              <select id="editStatusOverride" onchange="onStatusOverrideChange(this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white font-bold">
+                <option value="auto">Авто (по движению)</option>
+                <option value="in_transit">В пути</option>
+                <option value="cancelled">Отмена (мигает красным + возврат)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Важная информация для клиента</label>
+              <textarea id="editImportantInput" rows="2" placeholder="Например: Ожидайте курьера у центрального входа..." class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50/50 focus:outline-none focus:ring-2 focus:ring-amber-400/40"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Номер рейса</label>
+                <input id="editOrderIdInput" type="text" class="w-full px-2 py-1.5 rounded-lg border border-gray-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Скорость (км/ч)</label>
+                <input id="editSpeedInput" type="number" min="10" max="150" class="w-full px-2 py-1.5 rounded-lg border border-gray-300 bg-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Экипаж / ТС</label>
+              <input id="editTruckInput" type="text" class="w-full px-2 py-1.5 rounded-lg border border-gray-300 bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-gray-500 mb-0.5">Комментарий</label>
+              <input id="editNoteInput" type="text" class="w-full px-2 py-1.5 rounded-lg border border-gray-300 bg-white" />
+            </div>
+            <button onclick="saveAdminDetails()" class="w-full py-2 rounded-lg bg-g4s-red hover:bg-red-700 text-white font-bold transition cursor-pointer">
+              Сохранить изменения
+            </button>
+          </div>
+
+          <!-- Фотоотчет (загрузка) -->
+          <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2">
+            <div class="font-bold uppercase tracking-wider text-gray-500">Фотоотчёт / Фото экипажа</div>
+            <div class="flex items-center gap-3">
+              <img id="editPhotoPreview" src="" alt="Предпросмотр" class="w-20 h-14 object-cover rounded-lg border border-gray-300 bg-white shrink-0" />
+              <div class="flex flex-col gap-1.5 flex-1">
+                <label class="w-full text-center px-2.5 py-1.5 rounded-lg bg-g4s-dark hover:bg-black text-white font-semibold cursor-pointer">
+                  Загрузить фото
+                  <input id="editPhotoInput" type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)" />
+                </label>
+                <button onclick="resetPhoto()" class="w-full px-2.5 py-1 rounded-lg bg-white hover:bg-gray-100 border border-gray-300 text-gray-700 font-semibold cursor-pointer">
+                  Сбросить
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ссылка для клиента -->
+          <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200 space-y-2">
+            <div class="font-bold uppercase tracking-wider text-emerald-800">Ссылка для клиента</div>
+            <button onclick="copyClientLink()" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition cursor-pointer">
+              Скопировать ссылку клиенту
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО АВТОРИЗАЦИИ АДМИНИСТРАТОРА -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 z-[2000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="bg-g4s-red text-white px-2 py-0.5 rounded font-black text-xs">G4S</span>
+          <h2 class="text-base font-extrabold text-g4s-dark">Вход для администратора</h2>
+        </div>
+        <button onclick="closeAdminModal()" class="text-gray-400 hover:text-gray-700 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs font-semibold text-gray-600">Пароль</label>
+        <input id="adminPasswordInput" type="password" placeholder="Введите пароль" onkeydown="if(event.key==='Enter') submitAdminPassword()" class="w-full px-3 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-g4s-red/40" />
+        <p id="adminLoginError" class="hidden text-xs font-semibold text-g4s-red">Неверный пароль</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="closeAdminModal()" class="flex-1 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm cursor-pointer">Отмена</button>
+        <button onclick="submitAdminPassword()" class="flex-1 py-2 rounded-xl bg-g4s-dark hover:bg-black text-white font-bold text-sm cursor-pointer">Войти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЛАЙТБОКС ФОТО -->
+  <div id="photoLightbox" onclick="closePhotoLightbox()" class="hidden fixed inset-0 z-[2100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out">
+    <img id="lightboxImg" src="" alt="Фото" class="max-w-full max-h-[90vh] rounded-2xl shadow-2xl border border-white/20" />
+  </div>
+
+  <!-- ТОСТ УВЕДОМЛЕНИЙ -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[2200] bg-g4s-dark text-white px-4 py-2 rounded-xl shadow-xl text-xs font-semibold border border-white/10"></div>
+
+  <script>
+    // =========================================================================
+    // 1. СТРАНЫ, ЯЗЫКИ, ГОРОДА И ДЕФОЛТНОЕ СОСТОЯНИЕ
+    // =========================================================================
+    const COUNTRIES = {
+      kz: {
+        name: 'Казахстан',
+        titleCountry: 'Казахстан',
+        countryCode: 'kz',
+        center: [48.0, 67.5],
+        zoom: 5,
+        lang: 'ru',
+        cities: [
+          { name: 'Астана', lat: 51.1694, lng: 71.4491 },
+          { name: 'Алматы', lat: 43.2389, lng: 76.8897 },
+          { name: 'Шымкент', lat: 42.3417, lng: 69.5901 },
+          { name: 'Караганда', lat: 49.8047, lng: 73.1094 },
+          { name: 'Актобе', lat: 50.2839, lng: 57.1670 },
+          { name: 'Атырау', lat: 47.0945, lng: 51.9238 },
+          { name: 'Павлодар', lat: 52.2873, lng: 76.9674 },
+          { name: 'Усть-Каменогорск', lat: 49.9483, lng: 82.6278 },
+          { name: 'Костанай', lat: 53.2198, lng: 63.6354 },
+          { name: 'Тараз', lat: 42.9000, lng: 71.3667 },
+          { name: 'Жезказган', lat: 47.7833, lng: 67.7167 }
+        ],
+        i18n: {
+          subtitle: 'Онлайн-мониторинг инкассационной доставки',
+          orderTitle: 'Рейс / Отправление',
+          from: 'Откуда',
+          to: 'Куда',
+          progress: 'Прогресс',
+          speed: 'Скорость',
+          eta: 'Прибытие (ETA)',
+          coords: 'GPS-координаты',
+          updated: 'Обновлено',
+          crew: 'Экипаж / ТС',
+          comment: 'Комментарий',
+          photoTitle: 'Фотоотчёт / экипаж',
+          photoHint: 'Нажмите на миниатюру для увеличения',
+          importantTitle: 'Важная информация',
+          cancelTitle: '⛔ ОТМЕНА РЕЙСА',
+          cancelSub: 'Доставка отменена · Бронеавтомобиль возвращается в Точку А',
+          statusInTransit: 'В пути',
+          statusCancelled: 'ОТМЕНА',
+          statusDelivered: 'Доставлено',
+          statusWaiting: 'Ожидает выезда',
+          statusPaused: 'Пауза',
+          dep: 'Выезд',
+          arr: 'Прибытие',
+          arrived: 'Прибыл',
+          fitRoute: '📍 По маршруту',
+          fitCountry: '🗺 Весь Казахстан',
+          autoFollow: '● Авто-следование',
+          adminLogin: 'Вход для админа',
+          adminLogout: 'Админ (выйти)',
+          kmh: 'км/ч',
+          km: 'км'
+        }
+      },
+      ge: {
+        name: 'Грузия',
+        titleCountry: 'საქართველო',
+        countryCode: 'ge',
+        center: [42.0, 43.5],
+        zoom: 7,
+        lang: 'ka',
+        cities: [
+          { name: 'Тбилиси', lat: 41.7151, lng: 44.8271 },
+          { name: 'Батуми', lat: 41.6168, lng: 41.6367 },
+          { name: 'Кутаиси', lat: 42.2662, lng: 42.7180 },
+          { name: 'Рустави', lat: 41.5495, lng: 44.9932 },
+          { name: 'Гори', lat: 41.9842, lng: 44.1158 },
+          { name: 'Зугдиди', lat: 42.5088, lng: 41.8709 },
+          { name: 'Поти', lat: 42.1462, lng: 41.6719 }
+        ],
+        i18n: {
+          subtitle: 'ინკასაციის მიწოდების ონლაინ მონიტორინგი',
+          orderTitle: 'რეისი / გზავნილი',
+          from: 'საიდან',
+          to: 'სად',
+          progress: 'პროგრესი',
+          speed: 'სიჩქარე',
+          eta: 'ჩამოსვლა (ETA)',
+          coords: 'GPS კოორდინატები',
+          updated: 'განახლებულია',
+          crew: 'ეკიპაჟი / ტრანსპორტი',
+          comment: 'კომენტარი',
+          photoTitle: 'ფოტოანგარიში / ეკიპაჟი',
+          photoHint: 'დააჭირეთ ფოტოზე გასადიდებლად',
+          importantTitle: 'მნიშვნელოვანი ინფორმაცია',
+          cancelTitle: '⛔ რეისის გაუქმება',
+          cancelSub: 'მიწოდება გაუქმებულია · ავტომობილი ბრუნდება A პუნქტში',
+          statusInTransit: 'გზაშია',
+          statusCancelled: 'გაუქმება',
+          statusDelivered: 'ჩაბარებულია',
+          statusWaiting: 'გასვლის მოლოდინში',
+          statusPaused: 'პაუზა',
+          dep: 'გასვლა',
+          arr: 'ჩამოსვლა',
+          arrived: 'ჩავიდა',
+          fitRoute: '📍 მარშრუტზე',
+          fitCountry: '🗺 მთელი საქართველო',
+          autoFollow: '● ავტო-დევნა',
+          adminLogin: 'ადმინის შესვლა',
+          adminLogout: 'ადმინი (გასვლა)',
+          kmh: 'კმ/სთ',
+          km: 'კმ'
+        }
+      },
+      hr: {
+        name: 'Хорватия',
+        titleCountry: 'Hrvatska',
+        countryCode: 'hr',
+        center: [44.8, 16.0],
+        zoom: 7,
+        lang: 'hr',
+        cities: [
+          { name: 'Zagreb', lat: 45.8150, lng: 15.9819 },
+          { name: 'Split', lat: 43.5081, lng: 16.4402 },
+          { name: 'Rijeka', lat: 45.3271, lng: 14.4422 },
+          { name: 'Osijek', lat: 45.5550, lng: 18.6955 },
+          { name: 'Zadar', lat: 44.1194, lng: 15.2314 },
+          { name: 'Dubrovnik', lat: 42.6507, lng: 18.0944 }
+        ],
+        i18n: {
+          subtitle: 'Online praćenje dostave gotovine',
+          orderTitle: 'Ruta / Pošiljka',
+          from: 'Od',
+          to: 'Do',
+          progress: 'Napredak',
+          speed: 'Brzina',
+          eta: 'Dolazak (ETA)',
+          coords: 'GPS koordinate',
+          updated: 'Ažurirano',
+          crew: 'Posada / Vozilo',
+          comment: 'Komentar',
+          photoTitle: 'Fotoizvještaj / posada',
+          photoHint: 'Kliknite na sliku za povećanje',
+          importantTitle: 'Važna obavijest',
+          cancelTitle: '⛔ OTKAZIVANJE RUTE',
+          cancelSub: 'Dostava je otkazana · Vozilo se vraća u Točku A',
+          statusInTransit: 'U tijeku',
+          statusCancelled: 'OTKAZANO',
+          statusDelivered: 'Dostavljeno',
+          statusWaiting: 'Čeka polazak',
+          statusPaused: 'Pauza',
+          dep: 'Polazak',
+          arr: 'Dolazak',
+          arrived: 'Stiglo',
+          fitRoute: '📍 Po ruti',
+          fitCountry: '🗺 Cijela Hrvatska',
+          autoFollow: '● Auto-praćenje',
+          adminLogin: 'Prijava admina',
+          adminLogout: 'Admin (odjava)',
+          kmh: 'km/h',
+          km: 'km'
+        }
+      },
+      me: {
+        name: 'Черногория',
+        titleCountry: 'Crna Gora',
+        countryCode: 'me',
+        center: [42.7, 19.2],
+        zoom: 8,
+        lang: 'me',
+        cities: [
+          { name: 'Podgorica', lat: 42.4304, lng: 19.2594 },
+          { name: 'Nikšić', lat: 42.7731, lng: 18.9445 },
+          { name: 'Budva', lat: 42.2911, lng: 18.8403 },
+          { name: 'Bar', lat: 42.0931, lng: 19.1003 },
+          { name: 'Kotor', lat: 42.4247, lng: 18.7712 },
+          { name: 'Herceg Novi', lat: 42.4531, lng: 18.5375 }
+        ],
+        i18n: {
+          subtitle: 'Online praćenje dostave gotovine',
+          orderTitle: 'Ruta / Pošiljka',
+          from: 'Od',
+          to: 'Do',
+          progress: 'Napredak',
+          speed: 'Brzina',
+          eta: 'Dolazak (ETA)',
+          coords: 'GPS koordinate',
+          updated: 'Ažurirano',
+          crew: 'Posada / Vozilo',
+          comment: 'Komentar',
+          photoTitle: 'Fotoizvještaj / posada',
+          photoHint: 'Kliknite na sliku za uvećanje',
+          importantTitle: 'Važna informacija',
+          cancelTitle: '⛔ OTKAZIVANJE RUTE',
+          cancelSub: 'Dostava je otkazana · Vozilo se vraća u Tačku A',
+          statusInTransit: 'U toku',
+          statusCancelled: 'OTKAZANO',
+          statusDelivered: 'Dostavljeno',
+          statusWaiting: 'Čeka polazak',
+          statusPaused: 'Pauza',
+          dep: 'Polazak',
+          arr: 'Dolazak',
+          arrived: 'Stiglo',
+          fitRoute: '📍 Po ruti',
+          fitCountry: '🗺 Cijela Crna Gora',
+          autoFollow: '● Auto-praćenje',
+          adminLogin: 'Prijava admina',
+          adminLogout: 'Admin (odjava)',
+          kmh: 'km/h',
+          km: 'km'
+        }
+      },
+      rs: {
+        name: 'Сербия',
+        titleCountry: 'Србија',
+        countryCode: 'rs',
+        center: [44.2, 20.9],
+        zoom: 7,
+        lang: 'sr',
+        cities: [
+          { name: 'Београд', lat: 44.7866, lng: 20.4489 },
+          { name: 'Нови Сад', lat: 45.2671, lng: 19.8335 },
+          { name: 'Ниш', lat: 43.3209, lng: 21.8958 },
+          { name: 'Крагујевац', lat: 44.0128, lng: 20.9114 },
+          { name: 'Суботица', lat: 46.1005, lng: 19.6656 },
+          { name: 'Зрењанин', lat: 45.3816, lng: 20.3862 }
+        ],
+        i18n: {
+          subtitle: 'Онлајн праћење доставе готовине',
+          orderTitle: 'Рута / Пошиљка',
+          from: 'Од',
+          to: 'До',
+          progress: 'Напредак',
+          speed: 'Брзина',
+          eta: 'Долазак (ETA)',
+          coords: 'GPS координате',
+          updated: 'Ажурирано',
+          crew: 'Посада / Возило',
+          comment: 'Коментар',
+          photoTitle: 'Фото извештај / посада',
+          photoHint: 'Кликните на слику за увећање',
+          importantTitle: 'Важна информација',
+          cancelTitle: '⛔ ОТКАЗИВАЊЕ РУТЕ',
+          cancelSub: 'Достава је отказана · Возило се враћа у Тачку А',
+          statusInTransit: 'У току',
+          statusCancelled: 'ОТКАЗАНО',
+          statusDelivered: 'Достављено',
+          statusWaiting: 'Чека полазак',
+          statusPaused: 'Пауза',
+          dep: 'Полазак',
+          arr: 'Долазак',
+          arrived: 'Стигло',
+          fitRoute: '📍 По рути',
+          fitCountry: '🗺 Цела Србија',
+          autoFollow: '● Ауто-праћење',
+          adminLogin: 'Пријава админа',
+          adminLogout: 'Админ (одјава)',
+          kmh: 'km/h',
+          km: 'km'
+        }
+      }
+    };
+
+    const ADMIN_PASSWORD = 'fog';
+    const STORAGE_KEY = 'g4s_tracker_state_v3';
+
+    const DEFAULT_PHOTO_SVG = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="400" height="260" viewBox="0 0 400 260">
+        <rect width="400" height="260" fill="#1E2124"/>
+        <rect y="232" width="400" height="28" fill="#E30613"/>
+        <rect x="110" y="75" width="120" height="90" rx="12" fill="#FFFFFF"/>
+        <rect x="122" y="92" width="60" height="30" rx="6" fill="#E30613"/>
+        <text x="152" y="114" font-family="Arial, sans-serif" font-weight="900" font-size="18" fill="#FFFFFF" text-anchor="middle">G4S</text>
+        <path d="M230 98 H278 L298 130 V165 H230 Z" fill="#334155"/>
+        <path d="M240 108 H272 L286 128 H240 Z" fill="#93C5FD"/>
+        <circle cx="150" cy="175" r="22" fill="#0F172A" stroke="#64748B" stroke-width="5"/>
+        <circle cx="268" cy="175" r="22" fill="#0F172A" stroke="#64748B" stroke-width="5"/>
+        <text x="200" y="45" font-family="Arial, sans-serif" font-weight="700" font-size="16" fill="#FFFFFF" text-anchor="middle">G4S CASH SOLUTIONS</text>
+      </svg>
+    `);
+
+    const DEFAULT_STATE = {
+      country: 'kz',
+      orderId: 'KZ-G4S-4821',
+      pointA: { name: 'Алматы', lat: 43.2389, lng: 76.8897 },
+      pointB: { name: 'Астана', lat: 51.1694, lng: 71.4491 },
+      progress: 34,
+      speedKmh: 78,
+      isPlaying: true,
+      truck: 'Броневик G4S #07',
+      note: 'Сопровождение в штатном режиме',
+      importantInfo: '',
+      statusOverride: 'auto',
+      departureTime: '',
+      arrivalTime: '',
+      realTimeMode: false,
+      photoDataUrl: DEFAULT_PHOTO_SVG,
+      updatedAt: Date.now()
+    };
+
+    let state = { ...DEFAULT_STATE };
+    let isAdmin = false;
+    let autoFollow = false;
+    let realRoadPoints = [];
+    let realRoadDistanceKm = 0;
+
+    function getCurrentCountry() {
+      return COUNTRIES[state.country] || COUNTRIES.kz;
+    }
+
+    function getI18n() {
+      return getCurrentCountry().i18n;
+    }
+
+    // =========================================================================
+    // 2. СОХРАНЕНИЕ / ЗАГРУЗКА / СИНХРОНИЗАЦИЯ
+    // =========================================================================
+    const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('g4s_live_channel') : null;
+    if (bc) {
+      bc.onmessage = (ev) => {
+        if (ev.data && ev.data.type === 'STATE_UPDATE' && ev.data.payload) {
+          state = { ...DEFAULT_STATE, ...ev.data.payload };
+          updateMapGeometry();
+          updateAllUI();
+        }
+      };
+    }
+
+    function encodeStateToBase64(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      bytes.forEach((b) => (bin += String.fromCharCode(b)));
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeStateFromBase64(b64) {
+      try {
+        let s = b64.replace(/-/g, '+').replace(/_/g, '/');
+        while (s.length % 4) s += '=';
+        const bin = atob(s);
+        const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function loadInitialState() {
+      const params = new URLSearchParams(window.location.search);
+      const dataParam = params.get('d');
+      if (dataParam) {
+        const parsed = decodeStateFromBase64(dataParam);
+        if (parsed) {
+          state = { ...DEFAULT_STATE, ...parsed };
+          return;
+        }
+      }
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          state = { ...DEFAULT_STATE, ...JSON.parse(saved) };
+        }
+      } catch (e) {}
+    }
+
+    function saveState() {
+      state.updatedAt = Date.now();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      if (bc) {
+        try {
+          bc.postMessage({ type: 'STATE_UPDATE', payload: state });
+        } catch (e) {}
+      }
+    }
+
+    // =========================================================================
+    // 3. ГЕОМЕТРИЯ И РЕАЛЬНЫЙ МАРШРУТ (OSRM)
+    // =========================================================================
+    function haversineKm(a, b) {
+      const R = 6371;
+      const dLat = (b.lat - a.lat) * Math.PI / 180;
+      const dLng = (b.lng - a.lng) * Math.PI / 180;
+      const la1 = a.lat * Math.PI / 180;
+      const la2 = b.lat * Math.PI / 180;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    function calcBearing(a, b) {
+      const lat1 = a.lat * Math.PI / 180;
+      const lat2 = b.lat * Math.PI / 180;
+      const dLng = (b.lng - a.lng) * Math.PI / 180;
+      const y = Math.sin(dLng) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+      return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+    }
+
+    function buildCurvePoints(a, b, steps = 48) {
+      const pts = [];
+      const dx = b.lng - a.lng;
+      const dy = b.lat - a.lat;
+      const offset = 0.08;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const arc = Math.sin(Math.PI * t) * offset;
+        pts.push([a.lat + dy * t - dx * arc * 0.4, a.lng + dx * t + dy * arc * 0.4]);
+      }
+      return pts;
+    }
+
+    async function fetchRealRoadRoute() {
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${state.pointA.lng},${state.pointA.lat};${state.pointB.lng},${state.pointB.lat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.routes && data.routes[0]) {
+          realRoadPoints = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+          realRoadDistanceKm = data.routes[0].distance / 1000;
+        } else {
+          realRoadPoints = buildCurvePoints(state.pointA, state.pointB, 48);
+          realRoadDistanceKm = haversineKm(state.pointA, state.pointB) * 1.22;
+        }
+      } catch (e) {
+        realRoadPoints = buildCurvePoints(state.pointA, state.pointB, 48);
+        realRoadDistanceKm = haversineKm(state.pointA, state.pointB) * 1.22;
+      }
+      updateMapGeometry();
+      updateAllUI();
+    }
+
+    function getPointAtProgress(pct) {
+      const pts = realRoadPoints.length >= 2 ? realRoadPoints : buildCurvePoints(state.pointA, state.pointB, 24);
+      const t = Math.max(0, Math.min(1, pct / 100));
+      const idxFloat = t * (pts.length - 1);
+      const i0 = Math.floor(idxFloat);
+      const i1 = Math.min(pts.length - 1, i0 + 1);
+      const frac = idxFloat - i0;
+      const lat = pts[i0][0] + (pts[i1][0] - pts[i0][0]) * frac;
+      const lng = pts[i0][1] + (pts[i1][1] - pts[i0][1]) * frac;
+      return { lat, lng };
+    }
+
+    function getTraveledSlice(pct) {
+      const pts = realRoadPoints.length >= 2 ? realRoadPoints : buildCurvePoints(state.pointA, state.pointB, 24);
+      const t = Math.max(0, Math.min(1, pct / 100));
+      const endIdx = Math.floor(t * (pts.length - 1));
+      const slice = pts.slice(0, endIdx + 1);
+      const cur = getPointAtProgress(pct);
+      slice.push([cur.lat, cur.lng]);
+      return slice;
+    }
+
+    // =========================================================================
+    // 4. КАРТА LEAFLET И ГРУЗОВИК G4S
+    // =========================================================================
+    let map, tilesScheme, tilesSatellite, tilesLight;
+    let routeCasingLine, routePlannedLine, routeTraveledLine;
+    let markerA, markerB, truckMarker;
+
+    function createPointIcon(label, bg) {
+      return L.divIcon({
+        className: 'g4s-point-pin',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+        html: `<div style="width:28px;height:28px;border-radius:999px;background:${bg};color:#fff;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.35);">${label}</div>`
+      });
+    }
+
+    function createTruckIcon(angleDeg) {
+      const cssRotate = angleDeg - 90;
+      return L.divIcon({
+        className: '',
+        iconSize: [60, 34],
+        iconAnchor: [30, 17],
+        html: `
+          <div class="g4s-truck-wrapper" style="transform: rotate(${cssRotate}deg);">
+            <svg width="60" height="34" viewBox="0 0 60 34" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g4sBody" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#cbd5e1"/>
+                </linearGradient>
+                <linearGradient id="g4sCab" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#334155"/>
+                </linearGradient>
+              </defs>
+              <rect x="2" y="4" width="38" height="26" rx="4" fill="url(#g4sBody)" stroke="#1E2124" stroke-width="1.5"/>
+              <rect x="5" y="9" width="24" height="16" rx="3" fill="#E30613"/>
+              <text x="17" y="20.5" font-family="Arial, sans-serif" font-weight="900" font-size="9.5" fill="#fff" text-anchor="middle">G4S</text>
+              <path d="M40 6 H51 Q56 6 57 11 V23 Q57 28 51 28 H40 Z" fill="url(#g4sCab)" stroke="#0f172a" stroke-width="1.2"/>
+              <path d="M43 9 H50 Q53 9 53 12 V22 Q53 25 50 25 H43 Z" fill="#93c5fd" opacity="0.85"/>
+              <rect x="56" y="8" width="2.5" height="4" rx="1" fill="#fef08a"/>
+              <rect x="56" y="22" width="2.5" height="4" rx="1" fill="#fef08a"/>
+              <rect x="1" y="7" width="2" height="5" rx="0.5" fill="#ef4444"/>
+              <rect x="1" y="22" width="2" height="5" rx="0.5" fill="#ef4444"/>
+            </svg>
+          </div>
+        `
+      });
+    }
+
+    function initMap() {
+      const c = getCurrentCountry();
+      map = L.map('map', {
+        center: c.center,
+        zoom: c.zoom,
+        attributionControl: false
+      });
+
+      tilesScheme = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19
+      }).addTo(map);
+
+      tilesSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19
+      });
+
+      tilesLight = L.layerGroup([
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 }),
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16 })
+      ]);
+
+      routeCasingLine = L.polyline([], { color: '#1E2124', weight: 8, opacity: 0.25, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+      routePlannedLine = L.polyline([], { color: '#334155', weight: 3.5, dashArray: '8, 9', opacity: 0.78, lineCap: 'round' }).addTo(map);
+      routeTraveledLine = L.polyline([], { color: '#E30613', weight: 5, opacity: 0.96, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+
+      markerA = L.marker([state.pointA.lat, state.pointA.lng], { icon: createPointIcon('А', '#1E2124') }).addTo(map);
+      markerB = L.marker([state.pointB.lat, state.pointB.lng], { icon: createPointIcon('Б', '#E30613') }).addTo(map);
+      truckMarker = L.marker([state.pointA.lat, state.pointA.lng], { icon: createTruckIcon(90), zIndexOffset: 1000 }).addTo(map);
+
+      setTimeout(() => map.invalidateSize(), 250);
+    }
+
+    function setMapLayer(mode) {
+      if (!map) return;
+      [tilesScheme, tilesSatellite, tilesLight].forEach((l) => map.removeLayer(l));
+      if (mode === 'satellite') tilesSatellite.addTo(map);
+      else if (mode === 'light') tilesLight.addTo(map);
+      else tilesScheme.addTo(map);
+
+      const mapBtn = { scheme: 'layerBtnScheme', satellite: 'layerBtnSatellite', light: 'layerBtnLight' };
+      Object.entries(mapBtn).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (k === mode) el.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-g4s-dark text-white transition cursor-pointer';
+        else el.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-gray-700 hover:bg-gray-100 transition cursor-pointer';
+      });
+    }
+
+    function updateMapGeometry() {
+      if (!map || !markerA || !markerB || !truckMarker) return;
+      const a = [state.pointA.lat, state.pointA.lng];
+      const b = [state.pointB.lat, state.pointB.lng];
+      const pts = realRoadPoints.length >= 2 ? realRoadPoints : buildCurvePoints(state.pointA, state.pointB, 48);
+      const cur = getPointAtProgress(state.progress);
+      let bearing;
+      if (state.statusOverride === 'cancelled') {
+        const back = getPointAtProgress(Math.max(0, state.progress - 1.5));
+        bearing = calcBearing(cur, back);
+      } else {
+        const ahead = getPointAtProgress(Math.min(100, state.progress + 1.5));
+        bearing = state.progress >= 99.5 ? calcBearing(getPointAtProgress(98), state.pointB) : calcBearing(cur, ahead);
+      }
+
+      markerA.setLatLng(a).bindTooltip(`А: ${state.pointA.name}`, { direction: 'top' });
+      markerB.setLatLng(b).bindTooltip(`Б: ${state.pointB.name}`, { direction: 'top' });
+      routeCasingLine.setLatLngs(pts);
+      routePlannedLine.setLatLngs(pts);
+      routeTraveledLine.setLatLngs(getTraveledSlice(state.progress));
+      truckMarker.setLatLng([cur.lat, cur.lng]);
+      truckMarker.setIcon(createTruckIcon(bearing));
+
+      if (autoFollow) {
+        map.panTo([cur.lat, cur.lng], { animate: true, duration: 0.4 });
+      }
+    }
+
+    function fitRouteBounds() {
+      if (!map) return;
+      const bounds = L.latLngBounds([[state.pointA.lat, state.pointA.lng], [state.pointB.lat, state.pointB.lng]]);
+      map.fitBounds(bounds.pad(0.25), { animate: true });
+    }
+
+    function fitCountry() {
+      if (!map) return;
+      const c = getCurrentCountry();
+      map.setView(c.center, c.zoom, { animate: true });
+    }
+
+    function toggleAutoFollow() {
+      autoFollow = !autoFollow;
+      const btn = document.getElementById('btnAutoFollow');
+      if (btn) {
+        btn.className = autoFollow
+          ? 'px-2.5 py-1.5 rounded-lg bg-g4s-red text-white text-xs font-bold shadow-md border border-red-700 transition cursor-pointer'
+          : 'px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white text-gray-800 text-xs font-semibold shadow-md border border-gray-200 transition cursor-pointer';
+      }
+    }
+
+    function formatDateTimeShort(val) {
+      if (!val) return '';
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatEta(remainingKm) {
+      if (remainingKm <= 0.5) return getI18n().arrived;
+      const hours = remainingKm / Math.max(10, state.speedKmh);
+      const mins = Math.round(hours * 60);
+      return mins < 60 ? `${mins} мин` : `${Math.floor(mins / 60)} ч ${mins % 60} мин`;
+    }
+
+    // =========================================================================
+    // 5. ЯЗЫК И ОБНОВЛЕНИЕ ИНТЕРФЕЙСА
+    // =========================================================================
+    function renderQuickCityButtons() {
+      const bar = document.getElementById('quickCitiesBar');
+      const selA = document.getElementById('editPointASelect');
+      const selB = document.getElementById('editPointBSelect');
+      const cities = getCurrentCountry().cities;
+      if (bar) {
+        bar.innerHTML = '';
+        cities.forEach((c) => {
+          const btn = document.createElement('button');
+          btn.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold text-gray-700 hover:bg-gray-100 whitespace-nowrap cursor-pointer';
+          btn.textContent = c.name;
+          btn.onclick = () => map && map.setView([c.lat, c.lng], 10, { animate: true });
+          bar.appendChild(btn);
+        });
+      }
+      [selA, selB].forEach((sel) => {
+        if (!sel) return;
+        sel.innerHTML = '';
+        cities.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = c.name;
+          opt.textContent = c.name;
+          sel.appendChild(opt);
+        });
+      });
+    }
+
+    function applyLanguage() {
+      const c = getCurrentCountry();
+      const t = c.i18n;
+      document.documentElement.lang = c.lang;
+      document.title = `G4S Cash Solutions ${c.titleCountry}`;
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt('headerCountryTitle', `Cash Solutions · ${c.titleCountry}`);
+      setTxt('headerSubtitle', t.subtitle);
+      setTxt('lblOrderTitle', t.orderTitle);
+      setTxt('lblFrom', t.from);
+      setTxt('lblTo', t.to);
+      setTxt('lblSpeed', t.speed);
+      setTxt('lblEta', t.eta);
+      setTxt('lblCoords', t.coords);
+      setTxt('lblUpdated', t.updated);
+      setTxt('lblCrew', t.crew);
+      setTxt('lblComment', t.comment);
+      setTxt('lblPhotoTitle', t.photoTitle);
+      setTxt('lblPhotoHint', t.photoHint);
+      setTxt('lblImportantTitle', t.importantTitle);
+      setTxt('lblCancelTitle', t.cancelTitle);
+      setTxt('lblCancelSub', t.cancelSub);
+      setTxt('btnFitRoute', t.fitRoute);
+      setTxt('btnFitCountry', t.fitCountry);
+      setTxt('btnAutoFollow', t.autoFollow);
+      setTxt('adminBtnText', isAdmin ? t.adminLogout : t.adminLogin);
+    }
+
+    function updateAllUI() {
+      applyLanguage();
+      const t = getI18n();
+      const totalKm = Math.max(1, realRoadDistanceKm || haversineKm(state.pointA, state.pointB));
+      const traveledKm = totalKm * (state.progress / 100);
+      const remainingKm = Math.max(0, totalKm - traveledKm);
+      const cur = getPointAtProgress(state.progress);
+
+      document.getElementById('viewOrderId').textContent = state.orderId;
+      document.getElementById('viewPointA').textContent = state.pointA.name;
+      document.getElementById('viewPointB').textContent = state.pointB.name;
+      const depEl = document.getElementById('viewDepartureTime');
+      const arrEl = document.getElementById('viewArrivalTime');
+      if (depEl) depEl.textContent = state.departureTime ? `${t.dep}: ${formatDateTimeShort(state.departureTime)}` : '';
+      if (arrEl) arrEl.textContent = state.arrivalTime ? `${t.arr}: ${formatDateTimeShort(state.arrivalTime)}` : '';
+      document.getElementById('viewProgressText').textContent = `${t.progress}: ${Math.round(state.progress)}%`;
+      document.getElementById('viewDistanceText').textContent = `${Math.round(traveledKm)} / ${Math.round(totalKm)} ${t.km}`;
+      document.getElementById('viewProgressBar').style.width = `${state.progress}%`;
+      document.getElementById('viewSpeed').textContent = state.isPlaying && state.progress > 0 && state.progress < 100 ? `${state.speedKmh} ${t.kmh}` : `0 ${t.kmh}`;
+
+      if (state.realTimeMode && state.arrivalTime) {
+        const diffMs = new Date(state.arrivalTime).getTime() - Date.now();
+        if (diffMs <= 0) {
+          document.getElementById('viewEta').textContent = t.arrived;
+        } else {
+          const mins = Math.round(diffMs / 60000);
+          document.getElementById('viewEta').textContent = mins < 60 ? `${mins} мин` : `${Math.floor(mins / 60)} ч ${mins % 60} мин`;
+        }
+      } else {
+        document.getElementById('viewEta').textContent = formatEta(remainingKm);
+      }
+
+      document.getElementById('viewCoords').textContent = `${cur.lat.toFixed(4)}, ${cur.lng.toFixed(4)}`;
+      document.getElementById('viewUpdated').textContent = new Date(state.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('viewTruck').textContent = state.truck;
+      document.getElementById('viewNote').textContent = state.note;
+
+      const statusBadge = document.getElementById('viewStatusBadge');
+      const cancelBanner = document.getElementById('viewCancelBanner');
+      if (state.statusOverride === 'cancelled') {
+        statusBadge.textContent = t.statusCancelled;
+        statusBadge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold border border-red-700 status-cancel-blink';
+        if (cancelBanner) cancelBanner.classList.remove('hidden');
+      } else if (state.statusOverride === 'in_transit') {
+        statusBadge.textContent = t.statusInTransit;
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-g4s-red border border-red-200';
+        if (cancelBanner) cancelBanner.classList.add('hidden');
+      } else if (state.progress >= 100) {
+        statusBadge.textContent = t.statusDelivered;
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        if (cancelBanner) cancelBanner.classList.add('hidden');
+      } else if (state.realTimeMode && state.progress <= 0) {
+        statusBadge.textContent = t.statusWaiting;
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200';
+        if (cancelBanner) cancelBanner.classList.add('hidden');
+      } else if (state.isPlaying) {
+        statusBadge.textContent = t.statusInTransit;
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-g4s-red border border-red-200';
+        if (cancelBanner) cancelBanner.classList.add('hidden');
+      } else {
+        statusBadge.textContent = t.statusPaused;
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-300';
+        if (cancelBanner) cancelBanner.classList.add('hidden');
+      }
+
+      const impAlert = document.getElementById('viewImportantAlert');
+      const impText = document.getElementById('viewImportantText');
+      if (state.importantInfo && state.importantInfo.trim()) {
+        impText.textContent = state.importantInfo.trim();
+        impAlert.classList.remove('hidden');
+      } else {
+        impAlert.classList.add('hidden');
+      }
+
+      const photoSrc = state.photoDataUrl || DEFAULT_PHOTO_SVG;
+      const viewPhotoImg = document.getElementById('viewPhotoImg');
+      if (viewPhotoImg) viewPhotoImg.src = photoSrc;
+      const editSlider = document.getElementById('editProgressSlider');
+      if (editSlider) editSlider.value = state.progress;
+      const editProgLbl = document.getElementById('editProgressLabel');
+      if (editProgLbl) editProgLbl.textContent = `${Math.round(state.progress)}%`;
+      const btnPP = document.getElementById('btnPlayPause');
+      if (btnPP) btnPP.textContent = state.isPlaying ? 'Пауза' : 'Запустить движение';
+    }
+
+    // =========================================================================
+    // 6. АДМИНКА, СОБЫТИЯ И АНИМАЦИЯ
+    // =========================================================================
+    function handleAdminAuthClick() {
+      if (isAdmin) logoutAdmin();
+      else {
+        document.getElementById('adminLoginModal').classList.remove('hidden');
+        document.getElementById('adminPasswordInput').value = '';
+        document.getElementById('adminLoginError').classList.add('hidden');
+        setTimeout(() => document.getElementById('adminPasswordInput').focus(), 50);
+      }
+    }
+
+    function closeAdminModal() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+    }
+
+    function submitAdminPassword() {
+      const val = document.getElementById('adminPasswordInput').value;
+      if (val === ADMIN_PASSWORD) {
+        isAdmin = true;
+        closeAdminModal();
+        document.getElementById('adminEditPanel').classList.remove('hidden');
+        populateAdminForm();
+        updateAllUI();
+        showToast('Вход администратора выполнен');
+      } else {
+        document.getElementById('adminLoginError').classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      isAdmin = false;
+      document.getElementById('adminEditPanel').classList.add('hidden');
+      updateAllUI();
+      showToast('Вы вышли из режима администратора');
+    }
+
+    function populateAdminForm() {
+      const cSel = document.getElementById('editCountrySelect');
+      if (cSel) cSel.value = state.country || 'kz';
+      const stSel = document.getElementById('editStatusOverride');
+      if (stSel) stSel.value = state.statusOverride || 'auto';
+      const selA = document.getElementById('editPointASelect');
+      const selB = document.getElementById('editPointBSelect');
+      if (selA) selA.value = state.pointA.name;
+      if (selB) selB.value = state.pointB.name;
+      document.getElementById('editOrderIdInput').value = state.orderId;
+      document.getElementById('editSpeedInput').value = state.speedKmh;
+      document.getElementById('editTruckInput').value = state.truck;
+      document.getElementById('editNoteInput').value = state.note;
+      document.getElementById('editImportantInput').value = state.importantInfo || '';
+      document.getElementById('editDepartureInput').value = state.departureTime || '';
+      document.getElementById('editArrivalInput').value = state.arrivalTime || '';
+      document.getElementById('editRealTimeCheckbox').checked = !!state.realTimeMode;
+      const preview = document.getElementById('editPhotoPreview');
+      if (preview) preview.src = state.photoDataUrl || DEFAULT_PHOTO_SVG;
+    }
+
+    function onCountryChange(countryKey) {
+      if (!COUNTRIES[countryKey]) return;
+      state.country = countryKey;
+      const c = COUNTRIES[countryKey];
+      if (c.cities.length >= 2) {
+        state.pointA = { ...c.cities[0] };
+        state.pointB = { ...c.cities[1] };
+      }
+      state.progress = 20;
+      saveState();
+      renderQuickCityButtons();
+      populateAdminForm();
+      fetchRealRoadRoute();
+      fitCountry();
+      updateAllUI();
+      showToast(`Страна изменена: ${c.name} (${c.lang.toUpperCase()})`);
+    }
+
+    function onStatusOverrideChange(val) {
+      state.statusOverride = val;
+      if (val === 'cancelled') state.isPlaying = true;
+      saveState();
+      updateMapGeometry();
+      updateAllUI();
+    }
+
+    function saveScheduleFromForm() {
+      state.departureTime = document.getElementById('editDepartureInput').value;
+      state.arrivalTime = document.getElementById('editArrivalInput').value;
+      state.realTimeMode = document.getElementById('editRealTimeCheckbox').checked;
+      saveState();
+      updateAllUI();
+    }
+
+    function saveAdminDetails() {
+      state.orderId = document.getElementById('editOrderIdInput').value.trim() || state.orderId;
+      state.speedKmh = Math.max(10, Math.min(150, Number(document.getElementById('editSpeedInput').value) || 70));
+      state.truck = document.getElementById('editTruckInput').value.trim() || state.truck;
+      state.note = document.getElementById('editNoteInput').value.trim();
+      state.importantInfo = document.getElementById('editImportantInput').value.trim();
+      saveState();
+      updateAllUI();
+      showToast('Изменения сохранены');
+    }
+
+    function onSelectCity(which, cityName) {
+      const city = getCurrentCountry().cities.find((c) => c.name === cityName);
+      if (!city) return;
+      if (which === 'A') state.pointA = { ...city };
+      else state.pointB = { ...city };
+      saveState();
+      fetchRealRoadRoute();
+      fitRouteBounds();
+    }
+
+    async function searchManualAddress(which) {
+      const inputId = which === 'A' ? 'editAddressAInput' : 'editAddressBInput';
+      const inputEl = document.getElementById(inputId);
+      const query = inputEl ? inputEl.value.trim() : '';
+      if (!query) {
+        showToast('Введите адрес для поиска');
+        return;
+      }
+      showToast('Поиск адреса...');
+      try {
+        const cc = getCurrentCountry().countryCode;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=${cc}&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { headers: { 'Accept-Language': getCurrentCountry().lang } });
+        const results = await res.json();
+        if (results && results.length > 0) {
+          const place = results[0];
+          const point = {
+            name: place.display_name.split(',').slice(0, 2).join(', '),
+            lat: parseFloat(place.lat),
+            lng: parseFloat(place.lon)
+          };
+          if (which === 'A') state.pointA = point;
+          else state.pointB = point;
+          saveState();
+          await fetchRealRoadRoute();
+          fitRouteBounds();
+          showToast(`Точка ${which} обновлена`);
+        } else {
+          showToast('Адрес не найден');
+        }
+      } catch (e) {
+        showToast('Ошибка поиска адреса');
+      }
+    }
+
+    function togglePlayPause() {
+      state.isPlaying = !state.isPlaying;
+      saveState();
+      updateAllUI();
+    }
+
+    function resetTrip() {
+      state.progress = 0;
+      state.isPlaying = false;
+      saveState();
+      updateMapGeometry();
+      updateAllUI();
+    }
+
+    function onProgressSliderInput(val) {
+      state.progress = parseFloat(val) || 0;
+      saveState();
+      updateMapGeometry();
+      updateAllUI();
+    }
+
+    function handlePhotoUpload(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 720;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          state.photoDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          saveState();
+          populateAdminForm();
+          updateAllUI();
+          showToast('Фото загружено');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetPhoto() {
+      state.photoDataUrl = DEFAULT_PHOTO_SVG;
+      saveState();
+      populateAdminForm();
+      updateAllUI();
+      showToast('Фото сброшено');
+    }
+
+    function copyClientLink() {
+      const payload = { ...state };
+      const encoded = encodeStateToBase64(payload);
+      const url = `${window.location.origin}${window.location.pathname}?d=${encoded}`;
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ссылка для клиента скопирована!');
+      } catch (e) {
+        showToast('Не удалось скопировать ссылку');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function openPhotoLightbox() {
+      document.getElementById('lightboxImg').src = state.photoDataUrl || DEFAULT_PHOTO_SVG;
+      document.getElementById('photoLightbox').classList.remove('hidden');
+    }
+
+    function closePhotoLightbox() {
+      document.getElementById('photoLightbox').classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // Главный цикл движения
+    let lastFrameTime = performance.now();
+    function animateLoop(now) {
+      const dtSec = Math.min(0.25, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      let changed = false;
+      if (state.statusOverride === 'cancelled') {
+        if (state.progress > 0) {
+          state.progress = Math.max(0, state.progress - dtSec * 3.5);
+          changed = true;
+        }
+      } else if (state.realTimeMode && state.departureTime && state.arrivalTime) {
+        const startMs = new Date(state.departureTime).getTime();
+        const endMs = new Date(state.arrivalTime).getTime();
+        if (endMs > startMs) {
+          const pct = Math.max(0, Math.min(100, ((Date.now() - startMs) / (endMs - startMs)) * 100));
+          if (Math.abs(pct - state.progress) > 0.01) {
+            state.progress = pct;
+            changed = true;
+          }
+        }
+      } else if (state.isPlaying && state.progress < 100) {
+        const speedPctPerSec = Math.max(0.2, state.speedKmh / 65);
+        state.progress = Math.min(100, state.progress + dtSec * speedPctPerSec);
+        changed = true;
+      }
+
+      if (changed) {
+        state.updatedAt = Date.now();
+        updateMapGeometry();
+        updateAllUI();
+      }
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    window.onload = function () {
+      loadInitialState();
+      initMap();
+      renderQuickCityButtons();
+      fetchRealRoadRoute();
+      fitRouteBounds();
+      updateAllUI();
+      window.addEventListener('resize', () => map && map.invalidateSize());
+      lastFrameTime = performance.now();
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>
