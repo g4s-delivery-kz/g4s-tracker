@@ -3,903 +3,1176 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>G4S Cash Solutions — Онлайн-трекинг инкассации</title>
+  <title>G4S Cash Solutions — Трекинг инкассации</title>
+
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'sans-serif'] }
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
         }
       }
     };
   </script>
-  <style>
-    body { font-family: 'Inter', sans-serif; }
-    #map { width: 100%; height: 100%; min-height: 360px; z-index: 1; }
 
-    /* Анимация красно-синих мигалок на крыше броневика */
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- OpenLayers 7.5.2 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@7.5.2/ol.css" />
+  <script src="https://cdn.jsdelivr.net/npm/ol@7.5.2/dist/ol.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: 'Inter', system-ui, sans-serif; }
+    #map { width: 100%; height: 100%; background: #e5e7eb; }
+    .dark #map { background: #1e293b; }
+
+    /* Лёгкая GPU-анимация мигалок без нагрузки на CPU */
     @keyframes sirenRed {
-      0%, 49% { opacity: 1; filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.95)); }
-      50%, 100% { opacity: 0.2; filter: none; }
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
     }
     @keyframes sirenBlue {
-      0%, 49% { opacity: 0.2; filter: none; }
-      50%, 100% { opacity: 1; filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.95)); }
+      0%, 49% { opacity: 0.15; }
+      50%, 100% { opacity: 1; }
     }
-    @keyframes pulseGlow {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55), 0 0 0 0 rgba(59, 130, 246, 0.35); }
-      50% { box-shadow: 0 0 18px 8px rgba(59, 130, 246, 0.45), 0 0 8px 4px rgba(239, 68, 68, 0.25); }
-      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55), 0 0 0 0 rgba(59, 130, 246, 0.35); }
-    }
-    .siren-red { animation: sirenRed 0.6s infinite; }
-    .siren-blue { animation: sirenBlue 0.6s infinite; }
-    .truck-wrap {
+    .siren-red { animation: sirenRed 0.6s linear infinite; }
+    .siren-blue { animation: sirenBlue 0.6s linear infinite; }
+
+    /* Плавный маркер броневика */
+    .truck-marker {
       width: 56px;
       height: 56px;
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 9999px;
-      animation: pulseGlow 1.2s infinite;
+      pointer-events: none;
+      will-change: transform;
     }
     .truck-rotate {
-      transition: transform 0.25s linear;
+      width: 52px;
+      height: 52px;
       display: flex;
       align-items: center;
       justify-content: center;
+      transform-origin: center center;
+    }
+
+    /* Упрощённый скроллбар для боковой панели */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.4); border-radius: 999px; }
+
+    /* Переопределение контролов OpenLayers */
+    .ol-zoom { top: 1rem; left: 1rem; }
+    .ol-zoom button {
+      background: rgba(255,255,255,0.95) !important;
+      color: #0f172a !important;
+      border-radius: 8px !important;
+      margin-bottom: 4px !important;
+      font-weight: 700 !important;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15) !important;
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 overflow-hidden flex flex-col">
 
   <!-- Полноэкранное уведомление службы безопасности -->
-  <div id="securityOverlay" class="fixed inset-0 z-[9999] bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700 text-center space-y-4">
-      <div class="w-14 h-14 mx-auto rounded-full bg-red-600 text-white flex items-center justify-center font-extrabold text-xl shadow-lg">G4S</div>
-      <h2 class="text-xl font-bold text-slate-900 dark:text-white">Уведомление службы безопасности</h2>
-      <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-        В целях безопасности экипажа и сохранности груза отображается примерное местоположение транспорта. Не передавайте эту ссылку третьим лицам.
+  <div id="securityModal" class="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl text-center">
+      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-red-600 flex items-center justify-center text-white font-black text-xl shadow-lg">
+        G4S
+      </div>
+      <h2 id="secModalTitle" class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">
+        Уведомление службы безопасности
+      </h2>
+      <p id="secModalBody" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
+        Вы открыли защищённую страницу онлайн-мониторинга инкассации G4S Cash Solutions. Не передавайте эту ссылку третьим лицам.
       </p>
-      <button id="acceptSecurityBtn" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold transition cursor-pointer">
-        Ознакомлен, перейти к трекингу
+      <button id="secModalBtn" onclick="closeSecurityModal()" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold transition shadow-md">
+        Понятно, перейти к трекингу
       </button>
     </div>
   </div>
 
-  <!-- Жёлто-оранжевая плашка сверху -->
-  <div class="bg-amber-400 text-slate-950 text-center text-xs sm:text-sm font-bold py-2 px-3 shadow-sm">
-    В целях безопасности экипажа местоположение отображается примерное
+  <!-- Лайтбокс для просмотра фото -->
+  <div id="photoLightbox" class="hidden fixed inset-0 z-[9998] bg-black/90 flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+    <img id="lightboxImg" src="" alt="Photo" class="max-w-full max-h-full rounded-xl shadow-2xl object-contain" />
   </div>
 
-  <!-- Шапка -->
-  <header class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-3 shadow-md">
+  <!-- Модальное окно входа в админку -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 z-[9997] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-bold mb-1">Вход для администратора</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Введите пароль для управления рейсом</p>
+      <input id="adminPasswordInput" type="password" placeholder="Пароль"
+        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm outline-none focus:ring-2 focus:ring-red-500 mb-3"
+        onkeydown="if(event.key==='Enter') submitAdminLogin()" />
+      <p id="adminLoginError" class="hidden text-xs text-red-500 mb-3 font-medium">Неверный пароль</p>
+      <div class="flex gap-2">
+        <button onclick="closeAdminLogin()" class="flex-1 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-semibold">Отмена</button>
+        <button onclick="submitAdminLogin()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold">Войти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Тост-уведомление -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-xl border border-slate-700"></div>
+
+  <!-- Верхняя шапка -->
+  <header class="shrink-0 bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between gap-3 border-b border-slate-800 z-30">
     <div class="flex items-center gap-3 min-w-0">
-      <div class="bg-red-600 text-white font-extrabold px-2.5 py-1 rounded-lg text-sm tracking-wide shrink-0">G4S</div>
+      <div class="bg-red-600 text-white font-black text-sm px-2.5 py-1 rounded-lg tracking-wider shrink-0">G4S</div>
       <div class="min-w-0">
-        <h1 id="headerTitle" class="text-sm sm:text-base font-bold truncate">Cash Solutions · Казахстан</h1>
-        <p class="text-[11px] text-slate-400 truncate">Онлайн-трекинг инкассации</p>
+        <div id="headerTitle" class="font-bold text-sm sm:text-base truncate">Cash Solutions — Казахстан</div>
+        <div id="headerSubtitle" class="text-[11px] text-slate-400 truncate">Онлайн-трекинг инкассации</div>
       </div>
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
-      <button id="themeToggleBtn" title="Переключить тему" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 transition cursor-pointer">
-        🌙
+      <!-- Кнопка темы -->
+      <button onclick="toggleTheme()" title="Тема" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-sm transition">
+        <span id="themeIcon">🌙</span>
       </button>
-      <button id="clientViewToggleBtn" class="hidden px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold transition cursor-pointer">
+
+      <!-- Кнопка переключения вида (скрыта на ссылке клиента) -->
+      <button id="toggleClientViewBtn" onclick="toggleAdminPreview()" class="hidden px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold transition">
         Вид клиента
       </button>
-      <button id="adminLoginBtn" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold transition cursor-pointer">
+
+      <!-- Кнопка входа в админку (скрыта на ссылке клиента) -->
+      <button id="adminLoginBtn" onclick="openAdminLogin()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold transition">
         Вход для админа
       </button>
     </div>
   </header>
 
-  <!-- Баннер отмены -->
-  <div id="cancelledBanner" class="hidden bg-red-600 text-white text-center text-xs sm:text-sm font-bold py-2 px-4 tracking-wide">
+  <!-- Жёлтая предупредительная плашка -->
+  <div id="topYellowBanner" class="shrink-0 bg-amber-400 text-slate-950 text-center text-xs font-bold py-1.5 px-3 z-20">
+    Внимание! Ведётся непрерывный GPS-мониторинг маршрута экипажа инкассации.
+  </div>
+
+  <!-- Красная плашка отмены -->
+  <div id="cancelBanner" class="hidden shrink-0 bg-red-600 text-white text-center text-xs sm:text-sm font-extrabold py-2 px-3 z-20">
     ОТМЕНА по соображениям безопасности — экипаж возвращается в точку отправления
   </div>
 
   <!-- Основной контент -->
-  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
-    <!-- Карта -->
-    <section class="relative flex-1 min-h-[380px] lg:min-h-[calc(100vh-108px)] bg-slate-200 dark:bg-slate-800">
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- Область карты -->
+    <div class="relative flex-1 min-h-[300px] lg:min-h-0">
       <div id="map"></div>
 
       <!-- Кнопки управления картой -->
-      <div class="absolute bottom-4 left-3 z-[400] flex flex-col gap-2">
-        <button id="followBtn" class="px-3 py-2 rounded-xl bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-white text-xs font-semibold shadow-md border border-slate-200 dark:border-slate-700 cursor-pointer">
-          Следить: ВКЛ
+      <div class="absolute bottom-4 left-4 z-10 flex flex-wrap gap-2">
+        <button id="followBtn" onclick="toggleFollow()" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-semibold shadow-lg backdrop-blur">
+          Следить: ВЫКЛ
         </button>
-        <button id="fitRouteBtn" class="px-3 py-2 rounded-xl bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-white text-xs font-semibold shadow-md border border-slate-200 dark:border-slate-700 cursor-pointer">
+        <button id="fitRouteBtn" onclick="fitFullRoute()" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-semibold shadow-lg backdrop-blur">
           Весь маршрут
         </button>
-        <button id="fitCountryBtn" class="px-3 py-2 rounded-xl bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-white text-xs font-semibold shadow-md border border-slate-200 dark:border-slate-700 cursor-pointer">
-          Вся страна
-        </button>
       </div>
-    </section>
+    </div>
 
-    <!-- Правая панель (информация + админка) -->
-    <aside class="w-full lg:w-[400px] xl:w-[430px] bg-slate-100 dark:bg-slate-950 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 p-4 space-y-3 overflow-y-auto lg:max-h-[calc(100vh-108px)]">
+    <!-- Боковая панель -->
+    <aside class="w-full lg:w-[370px] shrink-0 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 overflow-y-auto custom-scroll p-3.5 space-y-3 z-20 max-h-[52vh] lg:max-h-none">
 
       <!-- Карточка доставки -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-800">
-        <div class="flex items-start justify-between gap-2">
+      <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5">
+        <div class="flex items-start justify-between gap-2 mb-2">
           <div>
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Доставка</p>
-            <p id="uiDeliveryNumber" class="text-base font-extrabold text-slate-900 dark:text-white">KZ-G4S-4821</p>
+            <div id="lblDelivery" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">ДОСТАВКА</div>
+            <div id="uiDeliveryId" class="text-base font-extrabold text-slate-900 dark:text-white">KZ-G4S-4821</div>
           </div>
-          <span id="uiStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-600 text-white uppercase">
+          <span id="uiStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 shrink-0">
             В пути
           </span>
         </div>
-        <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-          <span class="text-slate-500 dark:text-slate-400">Инкассатор</span>
-          <span id="uiCourier" class="font-semibold text-slate-900 dark:text-white">Не указано</span>
+        <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200 dark:border-slate-700">
+          <span id="lblCollector" class="text-slate-500 dark:text-slate-400">Инкассатор</span>
+          <span id="uiCollector" class="font-semibold text-slate-800 dark:text-slate-200">Не указано</span>
         </div>
       </div>
 
       <!-- Карточка получателя -->
-      <div class="bg-blue-50 dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-blue-200 dark:border-slate-700">
-        <p class="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Получатель</p>
-        <p id="uiRecipient" class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">Не указано</p>
-        <p id="uiRecipientPhone" class="text-xs text-slate-600 dark:text-slate-300 mt-0.5"></p>
+      <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5">
+        <div id="lblRecipient" class="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">ПОЛУЧАТЕЛЬ</div>
+        <div id="uiRecipientName" class="text-sm font-bold text-slate-900 dark:text-white">Не указано</div>
+        <div id="uiRecipientPhone" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">—</div>
       </div>
 
-      <!-- Карточка маршрута А -> Б + прогресс -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
-        <div class="flex items-center gap-3">
-          <span class="w-7 h-7 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold flex items-center justify-center shrink-0">А</span>
+      <!-- Карточка маршрута А -> Б -->
+      <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-6 h-6 rounded-full bg-slate-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">А</div>
           <div class="min-w-0">
-            <p class="text-[10px] font-semibold uppercase text-slate-400">Откуда</p>
-            <p id="uiFromCity" class="text-sm font-bold text-slate-900 dark:text-white truncate">Алматы</p>
+            <div id="lblFrom" class="text-[10px] uppercase font-bold text-slate-400">ОТКУДА</div>
+            <div id="uiFrom" class="text-sm font-bold truncate">Алматы</div>
           </div>
         </div>
-        <div class="flex items-center gap-3">
-          <span class="w-7 h-7 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center shrink-0">Б</span>
+        <div class="flex items-center gap-2.5">
+          <div class="w-6 h-6 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">Б</div>
           <div class="min-w-0">
-            <p class="text-[10px] font-semibold uppercase text-slate-400">Куда</p>
-            <p id="uiToCity" class="text-sm font-bold text-slate-900 dark:text-white truncate">Астана</p>
+            <div id="lblTo" class="text-[10px] uppercase font-bold text-slate-400">КУДА</div>
+            <div id="uiTo" class="text-sm font-bold truncate">Астана</div>
           </div>
         </div>
-        <div>
+
+        <div class="pt-1">
           <div class="flex items-center justify-between text-xs mb-1.5">
-            <span id="uiProgressText" class="font-bold text-slate-800 dark:text-slate-200">Прогресс: 0%</span>
-            <span id="uiDistanceText" class="text-slate-500 dark:text-slate-400">0 / 0 км</span>
+            <span class="font-semibold"><span id="lblProgress">Прогресс</span>: <span id="uiProgressPct">12</span>%</span>
+            <span id="uiDistanceInfo" class="text-slate-500 dark:text-slate-400">144 / 1200 км</span>
           </div>
-          <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-            <div id="uiProgressBar" class="h-full bg-red-600 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="uiProgressBar" class="h-full bg-red-600 rounded-full transition-all duration-150" style="width: 12%"></div>
           </div>
         </div>
       </div>
 
-      <!-- Карточка ВАЖНАЯ ИНФОРМАЦИЯ (белый фон, чёрный текст, оранжевый заголовок) -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-800 space-y-2">
-        <p class="text-xs font-extrabold uppercase tracking-wider text-orange-500">Важная информация</p>
-        <div id="uiImportantInfo" class="text-xs text-slate-900 dark:text-slate-100 whitespace-pre-line leading-relaxed"></div>
-        <div id="uiPhotoContainer" class="hidden pt-2">
-          <img id="uiInfoPhoto" alt="Сопроводительный документ" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer object-cover max-h-64" />
+      <!-- Фото (если загружено) -->
+      <div id="photoCard" class="hidden bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3">
+        <div id="lblPhoto" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">ФОТО ПОДТВЕРЖДЕНИЕ</div>
+        <img id="uiPhotoImg" src="" alt="Фото" class="w-full h-40 object-cover rounded-xl cursor-pointer" onclick="openLightbox(this.src)" />
+      </div>
+
+      <!-- Блок ВАЖНАЯ ИНФОРМАЦИЯ (всегда белый фон, чёрный текст, оранжевый заголовок) -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+        <div id="lblImportant" class="text-xs font-extrabold uppercase tracking-wider text-orange-500 mb-1.5">
+          ВАЖНАЯ ИНФОРМАЦИЯ
+        </div>
+        <div id="uiImportantText" class="text-xs leading-relaxed text-black whitespace-pre-line font-medium">
+          ВАЖНО!
+Не передавайте инструкции третьим лицам.
+
+Информация, содержащаяся в системе, является конфиденциальной и используется для подтверждения личности получателя.
+
+В случае выявления факта передачи или несоответствия информации служба безопасности может отменить доставку!
         </div>
       </div>
 
-      <!-- ПАНЕЛЬ АДМИНИСТРАТОРА (полностью скрыта от клиента) -->
-      <div id="adminPanel" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-md border-2 border-red-500 space-y-3">
-        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-red-600">Панель администратора</h3>
-          <span id="uiRoomBadge" class="text-[10px] font-mono text-slate-400"></span>
+      <!-- ПАНЕЛЬ АДМИНИСТРАТОРА (полностью скрыта для клиента) -->
+      <div id="adminPanel" class="hidden bg-slate-100 dark:bg-slate-800 border border-red-500/40 rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-300 dark:border-slate-700 pb-2">
+          <span class="text-xs font-extrabold uppercase text-red-600 dark:text-red-400">ПАНЕЛЬ АДМИНИСТРАТОРА</span>
+          <span id="roomIdLabel" class="text-[10px] text-slate-500 font-mono"></span>
         </div>
 
-        <div class="space-y-2">
-          <label class="block text-[11px] font-bold text-slate-500 uppercase">Страна</label>
-          <select id="adminCountry" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs">
-            <option value="KZ">Казахстан</option>
-            <option value="GE">Грузия</option>
-            <option value="HR">Хорватия</option>
-            <option value="ME">Черногория</option>
-            <option value="RS">Сербия</option>
+        <!-- Страна -->
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Страна</label>
+          <select id="inCountry" onchange="onCountryChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+            <option value="KZ">Казахстан (RU)</option>
+            <option value="GE">Грузия (KA)</option>
+            <option value="HR">Хорватия (HR)</option>
+            <option value="ME">Черногория (ME)</option>
+            <option value="RS">Сербия (SR)</option>
           </select>
         </div>
 
-        <div class="grid grid-cols-1 gap-2">
-          <label class="block text-[11px] font-bold text-slate-500 uppercase">Номер доставки и инкассатор</label>
-          <input id="adminDeliveryNumber" type="text" placeholder="KZ-G4S-4821" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs" />
-          <input id="adminCourier" type="text" placeholder="Инкассатор (ФИО)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs" />
+        <!-- Номер доставки и инкассатор -->
+        <div class="space-y-2">
+          <label class="block text-[10px] font-bold uppercase text-slate-500">Номер доставки и инкассатор</label>
+          <input id="inDeliveryId" type="text" placeholder="KZ-G4S-4821" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          <input id="inCollector" type="text" placeholder="ФИО инкассатора" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
         </div>
 
-        <div class="space-y-2">
-          <label class="block text-[11px] font-bold text-slate-500 uppercase">Статус доставки</label>
-          <select id="adminStatus" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs">
+        <!-- Статус доставки -->
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Статус доставки</label>
+          <select id="inStatus" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm">
+            <option value="preparing">Подготовка</option>
             <option value="in_transit">В пути</option>
-            <option value="preparing">Подготовка экипажа</option>
-            <option value="delivered">Доставлено</option>
+            <option value="delayed">Задержка</option>
             <option value="cancelled">ОТМЕНА по соображениям безопасности</option>
+            <option value="delivered">Доставлено</option>
           </select>
         </div>
 
-        <div class="space-y-2 p-2.5 rounded-xl bg-blue-50 dark:bg-slate-800/60 border border-blue-200 dark:border-slate-700">
-          <label class="block text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase">Получатель (ФИО и телефон)</label>
-          <input id="adminRecipient" type="text" placeholder="ФИО получателя" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs" />
-          <input id="adminRecipientPhone" type="text" placeholder="+7 777 123 45 67" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <div class="relative">
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Откуда</label>
-            <input id="adminFromCity" type="text" autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs" />
-            <div id="fromSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-48 overflow-y-auto text-xs"></div>
-          </div>
-          <div class="relative">
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Куда</label>
-            <input id="adminToCity" type="text" autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs" />
-            <div id="toSuggestions" class="hidden absolute left-0 right-0 top-full mt-1 z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl max-h-48 overflow-y-auto text-xs"></div>
-          </div>
-        </div>
-
+        <!-- Получатель -->
         <div class="space-y-2">
-          <label class="block text-[11px] font-bold text-slate-500 uppercase">Управление движением</label>
+          <label class="block text-[10px] font-bold uppercase text-slate-500">Получатель (ФИО и телефон)</label>
+          <input id="inRecipientName" type="text" placeholder="ФИО получателя" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          <input id="inRecipientPhone" type="text" placeholder="+7 777 123 45 67" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+        </div>
+
+        <!-- Откуда (с автопоиском) -->
+        <div class="relative">
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Откуда (автопоиск)</label>
+          <input id="inFrom" type="text" autocomplete="off" placeholder="Город отправления"
+            oninput="handleCityAutocomplete('from', this.value)"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          <div id="suggestFrom" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl shadow-xl z-50 max-h-40 overflow-y-auto text-xs"></div>
+        </div>
+
+        <!-- Куда (с автопоиском) -->
+        <div class="relative">
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Куда (автопоиск)</label>
+          <input id="inTo" type="text" autocomplete="off" placeholder="Город назначения"
+            oninput="handleCityAutocomplete('to', this.value)"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
+          <div id="suggestTo" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl shadow-xl z-50 max-h-40 overflow-y-auto text-xs"></div>
+        </div>
+
+        <!-- Прогресс и управление движением -->
+        <div>
+          <div class="flex justify-between text-[10px] font-bold uppercase text-slate-500 mb-1">
+            <span>Прогресс</span>
+            <span id="inProgressVal">12%</span>
+          </div>
+          <input id="inProgress" type="range" min="0" max="100" value="12"
+            oninput="onManualProgress(this.value)" class="w-full accent-red-600" />
+          <div class="flex gap-2 mt-2">
+            <button id="playPauseBtn" onclick="togglePlay()" class="flex-1 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold">
+              Пауза
+            </button>
+            <button onclick="resetProgress()" class="px-3 py-2 rounded-xl bg-slate-300 dark:bg-slate-700 text-xs font-bold">
+              Сброс
+            </button>
+          </div>
+        </div>
+
+        <!-- Важная информация -->
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Важная информация</label>
+          <textarea id="inImportantText" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs"></textarea>
+        </div>
+
+        <!-- Фото -->
+        <div class="space-y-2">
+          <label class="block text-[10px] font-bold uppercase text-slate-500">Фото подтверждение</label>
           <div class="flex gap-2">
-            <button id="playPauseBtn" class="flex-1 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold cursor-pointer">Пауза</button>
-            <button id="resetProgressBtn" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer">Сброс</button>
+            <label class="flex-1 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-center text-xs font-semibold cursor-pointer hover:opacity-90">
+              Загрузить фото
+              <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)" />
+            </label>
+            <button onclick="clearPhoto()" class="px-3 py-2 rounded-xl bg-slate-300 dark:bg-slate-700 text-xs font-semibold">Убрать</button>
           </div>
-          <label class="block text-[11px] text-slate-500">Позиция на маршруте: <span id="adminProgressLabel" class="font-bold">0%</span></label>
-          <input id="adminProgressSlider" type="range" min="0" max="100" value="0" class="w-full accent-red-600 cursor-pointer" />
         </div>
 
-        <div class="space-y-2">
-          <label class="block text-[11px] font-bold text-slate-500 uppercase">Важная информация</label>
-          <textarea id="adminImportantInfo" rows="6" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs"></textarea>
+        <!-- Сохранить и ссылка клиенту -->
+        <div class="space-y-2 pt-1">
+          <button onclick="saveAdminChanges()" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow">
+            Сохранить изменения
+          </button>
+          <button onclick="copyClientLink()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
+            Скопировать короткую ссылку клиенту
+          </button>
         </div>
-
-        <div class="space-y-2 p-2.5 rounded-xl bg-amber-50 dark:bg-slate-800/60 border border-amber-200 dark:border-slate-700">
-          <label class="block text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase">Фото в «Важную информацию»</label>
-          <input id="adminPhotoInput" type="file" accept="image/*" class="w-full text-xs" />
-          <button id="resetPhotoBtn" class="w-full py-1.5 rounded-lg bg-amber-200 hover:bg-amber-300 text-slate-900 text-xs font-semibold cursor-pointer">Сбросить фото</button>
-        </div>
-
-        <button id="saveAdminBtn" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer">
-          Сохранить изменения
-        </button>
-        <button id="copyClientLinkBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
-          Скопировать ссылку клиенту
-        </button>
       </div>
+
     </aside>
   </main>
 
-  <!-- Модальное окно входа в админку -->
-  <div id="adminModal" class="hidden fixed inset-0 z-[9990] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-sm w-full p-5 border border-slate-200 dark:border-slate-700 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900 dark:text-white">Вход для администратора</h3>
-        <button id="closeAdminModalBtn" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
-      </div>
-      <input id="adminPasswordInput" type="password" placeholder="Введите пароль" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm" />
-      <p id="adminLoginError" class="hidden text-xs text-red-600 font-semibold">Неверный пароль</p>
-      <button id="submitAdminLoginBtn" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold cursor-pointer">Войти</button>
-    </div>
-  </div>
-
-  <!-- Лайтбокс для фото -->
-  <div id="lightbox" class="hidden fixed inset-0 z-[9995] bg-black/90 flex items-center justify-center p-4 cursor-pointer">
-    <img id="lightboxImg" alt="Просмотр документа" class="max-w-full max-h-full rounded-xl shadow-2xl" />
-  </div>
-
-  <!-- Тост-уведомление -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold border border-slate-700"></div>
-
   <script>
-    // ====== НАСТРОЙКА FIREBASE (вставь свой объект firebaseConfig вместо null) ======
+    // ====== Конфигурация Firebase (вставьте свой объект для облачной синхронизации) ======
     const MANUAL_FIREBASE_CONFIG = null;
 
-    const ADMIN_PASSWORD = 'fog';
-    const STORAGE_KEY = 'g4s_tracker_state_v3';
-
+    // ====== Словари стран и локализации ======
     const COUNTRIES = {
       KZ: {
         name: 'Казахстан',
-        bounds: [[40.5, 46.5], [55.5, 87.5]],
-        from: 'Алматы', to: 'Астана',
-        fromCoords: [43.2389, 76.8897], toCoords: [51.1694, 71.4491],
-        info: 'ВАЖНО!\n\nНе передавайте инструкции третьим лицам.\n\nИнформация, содержащаяся в них, является конфиденциальной и используется для подтверждения личности получателя.\n\nВ случае выявления факта передачи данных третьим лицам или несоответствия информации экспедитор вправе отменить доставку!'
+        lang: 'ru',
+        code: 'kz',
+        defaultFrom: 'Алматы',
+        defaultTo: 'Астана',
+        fromCoords: [43.238949, 76.889709],
+        toCoords: [51.160522, 71.470355],
+        defaultId: 'KZ-G4S-4821'
       },
       GE: {
-        name: 'Грузия',
-        bounds: [[41.0, 40.0], [43.6, 46.8]],
-        from: 'Тбилиси', to: 'Батуми',
-        fromCoords: [41.7151, 44.8271], toCoords: [41.6168, 41.6367],
-        info: 'მნიშვნელოვანია!\n\nარ გადასცეთ ინსტრუქციები მესამე პირებს.\n\nმათში მოცემული ინფორმაცია კონფიდენციალურია და გამოიყენება მიმღების ვინაობის დასადასტურებლად.'
+        name: 'საქართველო',
+        lang: 'ka',
+        code: 'ge',
+        defaultFrom: 'თბილისი',
+        defaultTo: 'ბათუმი',
+        fromCoords: [41.715137, 44.827096],
+        toCoords: [41.616755, 41.636745],
+        defaultId: 'GE-G4S-3190'
       },
       HR: {
-        name: 'Хорватия',
-        bounds: [[42.3, 13.4], [46.6, 19.5]],
-        from: 'Загреб', to: 'Сплит',
-        fromCoords: [45.815, 15.9819], toCoords: [43.5081, 16.4402],
-        info: 'VAŽNO!\n\nNe prosljeđujte upute trećim osobama.\n\nInformacije su povjerljive i koriste se za potvrdu identiteta primatelja.'
+        name: 'Hrvatska',
+        lang: 'hr',
+        code: 'hr',
+        defaultFrom: 'Zagreb',
+        defaultTo: 'Split',
+        fromCoords: [45.815011, 15.981919],
+        toCoords: [43.508132, 16.440193],
+        defaultId: 'HR-G4S-7412'
       },
       ME: {
-        name: 'Черногория',
-        bounds: [[41.8, 18.4], [43.6, 20.4]],
-        from: 'Подгорица', to: 'Будва',
-        fromCoords: [42.4304, 19.2594], toCoords: [42.2911, 18.8403],
-        info: 'VAŽNO!\n\nNe prosleđujte uputstva trećim licima.\n\nInformacije su poverljive i koriste se za potvrdu identiteta primaoca.'
+        name: 'Crna Gora',
+        lang: 'sr',
+        code: 'me',
+        defaultFrom: 'Podgorica',
+        defaultTo: 'Budva',
+        fromCoords: [42.430420, 19.259364],
+        toCoords: [42.291149, 18.840295],
+        defaultId: 'ME-G4S-2055'
       },
       RS: {
-        name: 'Сербия',
-        bounds: [[42.2, 18.8], [46.2, 23.0]],
-        from: 'Белград', to: 'Нови-Сад',
-        fromCoords: [44.7866, 20.4489], toCoords: [45.2671, 19.8335],
-        info: 'ВАЖНО!\n\nНе прослеђујте упутства трећим лицима.\n\nИнформације су поверљиве и користе се за потврду идентитета примаоца.'
+        name: 'Srbija',
+        lang: 'sr',
+        code: 'rs',
+        defaultFrom: 'Beograd',
+        defaultTo: 'Novi Sad',
+        fromCoords: [44.786568, 20.448922],
+        toCoords: [45.267136, 19.833549],
+        defaultId: 'RS-G4S-9081'
       }
     };
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const clientRoomParam = urlParams.get('id');
-    const isClientLink = Boolean(clientRoomParam);
+    const I18N = {
+      ru: {
+        subtitle: 'Онлайн-трекинг инкассации',
+        yellowBanner: 'Внимание! Ведётся непрерывный GPS-мониторинг маршрута экипажа инкассации.',
+        cancelBanner: 'ОТМЕНА по соображениям безопасности — экипаж возвращается в точку отправления',
+        secTitle: 'Уведомление службы безопасности',
+        secBody: 'Вы открыли защищённую страницу онлайн-мониторинга инкассации G4S Cash Solutions. Не передавайте эту ссылку третьим лицам.',
+        secBtn: 'Понятно, перейти к трекингу',
+        delivery: 'ДОСТАВКА',
+        collector: 'Инкассатор',
+        recipient: 'ПОЛУЧАТЕЛЬ',
+        from: 'ОТКУДА',
+        to: 'КУДА',
+        progress: 'Прогресс',
+        photo: 'ФОТО ПОДТВЕРЖДЕНИЕ',
+        important: 'ВАЖНАЯ ИНФОРМАЦИЯ',
+        notSpecified: 'Не указано',
+        followOn: 'Следить: ВКЛ',
+        followOff: 'Следить: ВЫКЛ',
+        fitRoute: 'Весь маршрут',
+        km: 'км',
+        statuses: {
+          preparing: 'Подготовка',
+          in_transit: 'В пути',
+          delayed: 'Задержка',
+          cancelled: 'ОТМЕНА',
+          delivered: 'Доставлено'
+        },
+        defaultImportant: 'ВАЖНО!\nНе передавайте инструкции третьим лицам.\n\nИнформация, содержащаяся в системе, является конфиденциальной и используется для подтверждения личности получателя.\n\nВ случае выявления факта передачи или несоответствия информации служба безопасности может отменить доставку!'
+      },
+      ka: {
+        subtitle: 'ინკასაციის ონლაინ მონიტორინგი',
+        yellowBanner: 'ყურადღება! მიმდინარეობს ეკიპაჟის უწყვეტი GPS მონიტორინგი.',
+        cancelBanner: 'გაუქმება უსაფრთხოების მიზნით — ეკიპაჟი ბრუნდება გამგზავრების წერტილში',
+        secTitle: 'უსაფრთხოების სამსახურის შეტყობინება',
+        secBody: 'თქვენ გახსენით G4S Cash Solutions-ის დაცული მონიტორინგის გვერდი. არ გადასცეთ ეს ბმული მესამე პირებს.',
+        secBtn: 'გასაგებია, გადასვლა',
+        delivery: 'მიწოდება',
+        collector: 'ინკასატორი',
+        recipient: 'მიმღები',
+        from: 'საიდან',
+        to: 'სად',
+        progress: 'პროგრესი',
+        photo: 'ფოტო დადასტურება',
+        important: 'მნიშვნელოვანი ინფორმაცია',
+        notSpecified: 'არ არის მითითებული',
+        followOn: 'მიყოლა: ჩართული',
+        followOff: 'მიყოლა: გამორთული',
+        fitRoute: 'მთელი მარშრუტი',
+        km: 'კმ',
+        statuses: {
+          preparing: 'მომზადება',
+          in_transit: 'გზაშია',
+          delayed: 'დაგვიანება',
+          cancelled: 'გაუქმება',
+          delivered: 'მიტანილია'
+        },
+        defaultImportant: 'მნიშვნელოვანია!\nარ გადასცეთ ინსტრუქციები მესამე პირებს.\n\nსისტემაში არსებული ინფორმაცია კონფიდენციალურია.'
+      },
+      hr: {
+        subtitle: 'Online praćenje prijevoza gotovine',
+        yellowBanner: 'Pažnja! U tijeku je kontinuirano GPS praćenje vozila.',
+        cancelBanner: 'OTKAZANO iz sigurnosnih razloga — posada se vraća na polazište',
+        secTitle: 'Obavijest sigurnosne službe',
+        secBody: 'Otvorili ste zaštićenu stranicu za praćenje G4S Cash Solutions. Ne dijelite ovu poveznicu s trećim osobama.',
+        secBtn: 'Razumijem, nastavi',
+        delivery: 'DOSTAVA',
+        collector: 'Zaštitar',
+        recipient: 'PRIMATELJ',
+        from: 'POLAZIŠTE',
+        to: 'ODREDIŠTE',
+        progress: 'Napredak',
+        photo: 'FOTOGRAFIJA',
+        important: 'VAŽNA INFORMACIJA',
+        notSpecified: 'Nije navedeno',
+        followOn: 'Prati: UKLJ',
+        followOff: 'Prati: ISKLJ',
+        fitRoute: 'Cijela ruta',
+        km: 'km',
+        statuses: {
+          preparing: 'Priprema',
+          in_transit: 'U tijeku',
+          delayed: 'Kašnjenje',
+          cancelled: 'OTKAZANO',
+          delivered: 'Dostavljeno'
+        },
+        defaultImportant: 'VAŽNO!\nNe prosljeđujte upute trećim osobama.\n\nInformacije su povjerljive i koriste se za potvrdu identiteta primatelja.'
+      },
+      sr: {
+        subtitle: 'Onlajn praćenje transporta novca',
+        yellowBanner: 'Pažnja! U toku je kontinuirano GPS praćenje vozila.',
+        cancelBanner: 'OTKAZANO iz bezbednosnih razloga — ekipa se vraća na polazište',
+        secTitle: 'Obaveštenje službe bezbednosti',
+        secBody: 'Otvorili ste zaštićenu stranicu za praćenje G4S Cash Solutions. Ne delite ovaj link trećim licima.',
+        secBtn: 'Razumem, nastavi',
+        delivery: 'DOSTAVA',
+        collector: 'Inkasator',
+        recipient: 'PRIMALAC',
+        from: 'POLAZIŠTE',
+        to: 'ODREDIŠTE',
+        progress: 'Napredak',
+        photo: 'FOTOGRAFIJA',
+        important: 'VAŽNA INFORMACIJA',
+        notSpecified: 'Nije navedeno',
+        followOn: 'Prati: UKLJ',
+        followOff: 'Prati: ISKLJ',
+        fitRoute: 'Cela ruta',
+        km: 'km',
+        statuses: {
+          preparing: 'Priprema',
+          in_transit: 'U pokretu',
+          delayed: 'Kašnjenje',
+          cancelled: 'OTKAZANO',
+          delivered: 'Dostavljeno'
+        },
+        defaultImportant: 'VAŽNO!\nNe prosleđujte uputstva trećim licima.\n\nInformacije su poverljive i koriste se za potvrdu identiteta primaoca.'
+      }
+    };
 
-    let currentRoomId = clientRoomParam || (Math.random().toString(36).substring(2, 8).toUpperCase() + '_KZ-G4S-4821');
+    // ====== Глобальное состояние ======
+    const urlParams = new URLSearchParams(window.location.search);
+    const isClientLink = urlParams.has('id');
+    let currentRoomId = urlParams.get('id') || 'KZ-G4S-4821';
     let isAdmin = false;
     let isAdminPreviewingClient = false;
-    let followTruck = true;
+    let followTruck = false;
 
     let state = {
       country: 'KZ',
-      deliveryNumber: 'KZ-G4S-4821',
-      courier: 'Не указано',
+      deliveryId: 'KZ-G4S-4821',
+      collector: '',
       status: 'in_transit',
-      recipient: 'Не указано',
+      recipientName: '',
       recipientPhone: '',
-      fromCity: 'Алматы',
-      toCity: 'Астана',
-      fromCoords: [43.2389, 76.8897],
-      toCoords: [51.1694, 71.4491],
+      from: 'Алматы',
+      to: 'Астана',
+      fromCoords: [43.238949, 76.889709],
+      toCoords: [51.160522, 71.470355],
       progress: 12,
       isPlaying: true,
-      importantInfo: COUNTRIES.KZ.info,
-      photoDataUrl: '',
-      updatedAt: Date.now()
+      importantText: '',
+      photoData: '',
+      routeCoords: [] // [lat, lng]
     };
 
-    let map, routePolyline, fromMarker, toMarker, truckMarker;
-    let routePoints = [];
-    let totalDistanceKm = 0;
-    let moveTimer = null;
+    // OpenLayers переменные
+    let map, baseTileLayer, routeSource, routeLayer;
+    let markerA, markerB, truckOverlay, truckRotateEl;
+    let totalDistanceKm = 1200;
+    let currentTruckAngle = 0;
+    let hasTruckAngle = false;
+    let lastFollowUpdate = 0;
+    let rafId = null;
+    let lastFrameTime = 0;
+    let lastRoundedPct = -1;
+    let acTimers = { from: null, to: null };
 
-    // ====== Карта Esri World Street Map (без API-ключей и 403) ======
+    function getT() {
+      const lang = (COUNTRIES[state.country] || COUNTRIES.KZ).lang || 'ru';
+      return I18N[lang] || I18N.ru;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function closeSecurityModal() {
+      document.getElementById('securityModal').classList.add('hidden');
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      const isDark = document.documentElement.classList.contains('dark');
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('photoLightbox').classList.remove('hidden');
+    }
+
+    // ====== Хранилище ======
+    function saveStateLocal() {
+      try {
+        localStorage.setItem('g4s_state_' + currentRoomId, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadStateLocal() {
+      try {
+        const raw = localStorage.getItem('g4s_state_' + currentRoomId);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+        }
+      } catch (e) {}
+    }
+
+    // ====== Админ вход / скрытие от клиента ======
+    function openAdminLogin() {
+      document.getElementById('adminLoginError').classList.add('hidden');
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminLoginModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('adminPasswordInput').focus(), 50);
+    }
+
+    function closeAdminLogin() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+    }
+
+    function submitAdminLogin() {
+      const pwd = document.getElementById('adminPasswordInput').value.trim();
+      if (pwd === 'fog') {
+        isAdmin = true;
+        isAdminPreviewingClient = false;
+        closeAdminLogin();
+        applyAdminVisibility();
+        fillAdminInputs();
+        showToast('Вход выполнен');
+      } else {
+        document.getElementById('adminLoginError').classList.remove('hidden');
+      }
+    }
+
+    function toggleAdminPreview() {
+      isAdminPreviewingClient = !isAdminPreviewingClient;
+      applyAdminVisibility();
+    }
+
+    function applyAdminVisibility() {
+      const loginBtn = document.getElementById('adminLoginBtn');
+      const toggleBtn = document.getElementById('toggleClientViewBtn');
+      const panel = document.getElementById('adminPanel');
+
+      if (isClientLink) {
+        // Клиентская ссылка: всё админское полностью скрыто
+        loginBtn.classList.add('hidden');
+        toggleBtn.classList.add('hidden');
+        panel.classList.add('hidden');
+        return;
+      }
+
+      if (!isAdmin) {
+        loginBtn.classList.remove('hidden');
+        toggleBtn.classList.add('hidden');
+        panel.classList.add('hidden');
+      } else {
+        loginBtn.classList.add('hidden');
+        toggleBtn.classList.remove('hidden');
+        toggleBtn.textContent = isAdminPreviewingClient ? 'Панель админа' : 'Вид клиента';
+        if (isAdminPreviewingClient) {
+          panel.classList.add('hidden');
+        } else {
+          panel.classList.remove('hidden');
+        }
+      }
+    }
+
+    function fillAdminInputs() {
+      document.getElementById('roomIdLabel').textContent = currentRoomId;
+      document.getElementById('inCountry').value = state.country;
+      document.getElementById('inDeliveryId').value = state.deliveryId;
+      document.getElementById('inCollector').value = state.collector;
+      document.getElementById('inStatus').value = state.status;
+      document.getElementById('inRecipientName').value = state.recipientName;
+      document.getElementById('inRecipientPhone').value = state.recipientPhone;
+      document.getElementById('inFrom').value = state.from;
+      document.getElementById('inTo').value = state.to;
+      document.getElementById('inProgress').value = Math.round(state.progress);
+      document.getElementById('inProgressVal').textContent = Math.round(state.progress) + '%';
+      document.getElementById('inImportantText').value = state.importantText || getT().defaultImportant;
+      document.getElementById('playPauseBtn').textContent = state.isPlaying ? 'Пауза' : 'Пуск';
+    }
+
+    // ====== Карта OpenLayers + Google Maps (чёткая, без тряски) ======
+    function toLonLat3857(latLng) {
+      return ol.proj.fromLonLat([latLng[1], latLng[0]]);
+    }
+
+    function updateMapLanguage() {
+      if (!baseTileLayer) return;
+      const lang = (COUNTRIES[state.country] || COUNTRIES.KZ).lang || 'ru';
+      baseTileLayer.setSource(new ol.source.XYZ({
+        url: `https://mt1.google.com/vt/lyrs=r&hl=${lang}&x={x}&y={y}&z={z}`,
+        transition: 0
+      }));
+    }
+
+    function createTruckSVG() {
+      return `
+        <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Тень -->
+          <rect x="19" y="6" width="26" height="52" rx="6" fill="rgba(0,0,0,0.28)" transform="translate(2,2)"/>
+          <!-- Основной бронированный кузов -->
+          <rect x="19" y="6" width="26" height="52" rx="6" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/>
+          <!-- Крыша (светлый центр) -->
+          <rect x="22" y="21" width="20" height="32" rx="3" fill="#f8fafc"/>
+          <!-- Красная полоса G4S -->
+          <rect x="22" y="34" width="20" height="10" fill="#dc2626"/>
+          <text x="32" y="41.5" text-anchor="middle" fill="white" font-family="Arial,sans-serif" font-weight="900" font-size="7.5">G4S</text>
+          <!-- Лобовое стекло -->
+          <path d="M22 14 Q32 9 42 14 L41 20 H23 Z" fill="#38bdf8" stroke="#0f172a" stroke-width="1"/>
+          <!-- Боковые зеркала -->
+          <rect x="15" y="16" width="4" height="6" rx="1" fill="#0f172a"/>
+          <rect x="45" y="16" width="4" height="6" rx="1" fill="#0f172a"/>
+          <!-- Фары -->
+          <rect x="22" y="6" width="6" height="2.5" rx="1" fill="#fef08a"/>
+          <rect x="36" y="6" width="6" height="2.5" rx="1" fill="#fef08a"/>
+          <!-- Балка мигалок на крыше -->
+          <rect x="22" y="24" width="20" height="5" rx="2.5" fill="#1e293b"/>
+          <rect class="siren-red" x="23" y="25" width="8.5" height="3" rx="1.5" fill="#ef4444"/>
+          <rect class="siren-blue" x="32.5" y="25" width="8.5" height="3" rx="1.5" fill="#3b82f6"/>
+        </svg>
+      `;
+    }
+
     function initMap() {
-      map = L.map('map', { zoomControl: true }).setView([47.2, 74.1], 6);
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        attribution: 'Tiles &copy; Esri'
-      }).addTo(map);
+      routeSource = new ol.source.Vector();
+      routeLayer = new ol.layer.Vector({
+        source: routeSource,
+        style: new ol.style.Style({
+          stroke: new ol.style.Stroke({
+            color: 'rgba(220, 38, 38, 0.9)',
+            width: 3.5,
+            lineCap: 'round',
+            lineJoin: 'round'
+          })
+        })
+      });
 
-      fromMarker = L.marker(state.fromCoords, { icon: makePointIcon('А', '#0f172a') }).addTo(map);
-      toMarker = L.marker(state.toCoords, { icon: makePointIcon('Б', '#dc2626') }).addTo(map);
-      truckMarker = L.marker(state.fromCoords, { icon: makeTruckIcon(0), zIndexOffset: 1000 }).addTo(map);
-      routePolyline = L.polyline([state.fromCoords, state.toCoords], { color: '#ef4444', weight: 4, opacity: 0.85, dashArray: '8 8' }).addTo(map);
-    }
+      const lang = (COUNTRIES[state.country] || COUNTRIES.KZ).lang || 'ru';
+      baseTileLayer = new ol.layer.Tile({
+        source: new ol.source.XYZ({
+          url: `https://mt1.google.com/vt/lyrs=r&hl=${lang}&x={x}&y={y}&z={z}`,
+          transition: 0
+        })
+      });
 
-    function makePointIcon(label, bg) {
-      return L.divIcon({
-        className: '',
-        html: `<div style="width:28px;height:28px;border-radius:9999px;background:${bg};color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);">${label}</div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14]
+      map = new ol.Map({
+        target: 'map',
+        layers: [baseTileLayer, routeLayer],
+        controls: ol.control.defaults.defaults({ attribution: false }),
+        view: new ol.View({
+          center: ol.proj.fromLonLat([74.1, 47.2]),
+          zoom: 5,
+          constrainResolution: true
+        })
+      });
+
+      // Маркер А
+      const elA = document.createElement('div');
+      elA.className = 'w-7 h-7 rounded-full bg-slate-800 border-2 border-white text-white text-xs font-black flex items-center justify-center shadow-lg';
+      elA.textContent = 'А';
+      markerA = new ol.Overlay({ element: elA, positioning: 'center-center', stopEvent: false });
+      map.addOverlay(markerA);
+
+      // Маркер Б
+      const elB = document.createElement('div');
+      elB.className = 'w-7 h-7 rounded-full bg-red-600 border-2 border-white text-white text-xs font-black flex items-center justify-center shadow-lg';
+      elB.textContent = 'Б';
+      markerB = new ol.Overlay({ element: elB, positioning: 'center-center', stopEvent: false });
+      map.addOverlay(markerB);
+
+      // Маркер броневика
+      const truckWrap = document.createElement('div');
+      truckWrap.className = 'truck-marker';
+      truckRotateEl = document.createElement('div');
+      truckRotateEl.className = 'truck-rotate';
+      truckRotateEl.innerHTML = createTruckSVG();
+      truckWrap.appendChild(truckRotateEl);
+      truckOverlay = new ol.Overlay({ element: truckWrap, positioning: 'center-center', stopEvent: false });
+      map.addOverlay(truckOverlay);
+
+      // При ручном сдвиге карты отключаем автоследование
+      map.on('pointerdrag', () => {
+        if (followTruck) {
+          followTruck = false;
+          updateFollowButton();
+        }
       });
     }
 
-    // Броневик G4S — вид сверху с фарами, зеркалами и яркими мигалками
-    function makeTruckIcon(angleDeg) {
-      return L.divIcon({
-        className: '',
-        html: `
-          <div class="truck-wrap">
-            <div class="truck-rotate" style="transform: rotate(${angleDeg}deg);">
-              <svg width="34" height="52" viewBox="0 0 34 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <!-- Фары -->
-                <rect x="6" y="1" width="6" height="3" rx="1.5" fill="#FEF08A"/>
-                <rect x="22" y="1" width="6" height="3" rx="1.5" fill="#FEF08A"/>
-                <!-- Зеркала -->
-                <rect x="0.5" y="12" width="3" height="6" rx="1" fill="#1E293B"/>
-                <rect x="30.5" y="12" width="3" height="6" rx="1" fill="#1E293B"/>
-                <!-- Кузов броневика -->
-                <rect x="4" y="3" width="26" height="46" rx="6" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.8"/>
-                <!-- Кабина и лобовое стекло -->
-                <path d="M7 11 C7 9, 27 9, 27 11 L25 18 L9 18 Z" fill="#38BDF8" opacity="0.85"/>
-                <!-- Крыша / красная полоса G4S -->
-                <rect x="6" y="21" width="22" height="25" rx="3" fill="#DC2626"/>
-                <rect x="8" y="23" width="18" height="21" rx="2" fill="#1E293B"/>
-                <!-- Надпись G4S -->
-                <text x="17" y="40" text-anchor="middle" fill="#FFFFFF" font-family="Inter,sans-serif" font-size="7.5" font-weight="800">G4S</text>
-                <!-- Красно-синяя мигалка на крыше -->
-                <rect x="7" y="24" width="10" height="4.5" rx="1.5" fill="#EF4444" class="siren-red"/>
-                <rect x="17" y="24" width="10" height="4.5" rx="1.5" fill="#3B82F6" class="siren-blue"/>
-                <!-- Стоп-сигналы -->
-                <rect x="7" y="47.5" width="6" height="2" rx="1" fill="#EF4444"/>
-                <rect x="21" y="47.5" width="6" height="2" rx="1" fill="#EF4444"/>
-              </svg>
-            </div>
-          </div>`,
-        iconSize: [56, 56],
-        iconAnchor: [28, 28]
-      });
-    }
-
+    // ====== Построение маршрута по дорогам через OSRM ======
     function haversineKm(a, b) {
       const R = 6371;
       const dLat = (b[0] - a[0]) * Math.PI / 180;
       const dLon = (b[1] - a[1]) * Math.PI / 180;
       const lat1 = a[0] * Math.PI / 180;
       const lat2 = b[0] * Math.PI / 180;
-      const x = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+      const x = Math.sin(dLat/2)**2 + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
       return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
     }
 
-    function calcBearing(a, b) {
-      const lat1 = a[0] * Math.PI / 180;
-      const lat2 = b[0] * Math.PI / 180;
-      const dLon = (b[1] - a[1]) * Math.PI / 180;
-      const y = Math.sin(dLon) * Math.cos(lat2);
-      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-      return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
-    }
+    async function buildRoute(fitAfter = true) {
+      const a = state.fromCoords;
+      const b = state.toCoords;
+      markerA.setPosition(toLonLat3857(a));
+      markerB.setPosition(toLonLat3857(b));
 
-    // Реальная дорога через OSRM с откатом на прямую линию
-    async function loadRouteGeometry() {
-      const url = `https://router.project-osrm.org/route/v1/driving/${state.fromCoords[1]},${state.fromCoords[0]};${state.toCoords[1]},${state.toCoords[0]}?overview=full&geometries=geojson`;
       try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`;
         const res = await fetch(url);
         const data = await res.json();
-        if (data.routes && data.routes[0]) {
-          routePoints = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-          totalDistanceKm = Math.round(data.routes[0].distance / 1000);
+        if (data.routes && data.routes.length > 0) {
+          const r = data.routes[0];
+          state.routeCoords = r.geometry.coordinates.map(c => [c[1], c[0]]);
+          totalDistanceKm = Math.max(1, Math.round(r.distance / 1000));
         } else {
           throw new Error('No route');
         }
       } catch (e) {
-        routePoints = [state.fromCoords, state.toCoords];
-        totalDistanceKm = Math.round(haversineKm(state.fromCoords, state.toCoords));
+        state.routeCoords = [a, b];
+        totalDistanceKm = Math.max(1, Math.round(haversineKm(a, b)));
       }
-      routePolyline.setLatLngs(routePoints);
-      fromMarker.setLatLng(state.fromCoords);
-      toMarker.setLatLng(state.toCoords);
-      updateTruckPosition();
+
+      drawRouteLine();
+      if (fitAfter) fitFullRoute();
+      updateTruckPosition(true);
     }
 
-    function updateTruckPosition() {
-      if (!routePoints.length) return;
-      const t = Math.max(0, Math.min(1, state.progress / 100));
-      const idxFloat = t * (routePoints.length - 1);
-      const idx = Math.floor(idxFloat);
-      const nextIdx = Math.min(routePoints.length - 1, idx + 1);
-      const frac = idxFloat - idx;
+    function drawRouteLine() {
+      routeSource.clear();
+      if (!state.routeCoords || state.routeCoords.length < 2) return;
+      const lineCoords = state.routeCoords.map(toLonLat3857);
+      const feature = new ol.Feature({ geometry: new ol.geom.LineString(lineCoords) });
+      routeSource.addFeature(feature);
+    }
 
-      const p1 = routePoints[idx];
-      const p2 = routePoints[nextIdx];
-      const pos = [p1[0] + (p2[0] - p1[0]) * frac, p1[1] + (p2[1] - p1[1]) * frac];
+    function fitFullRoute() {
+      if (!map || !routeSource || routeSource.getFeatures().length === 0) return;
+      const ext = routeSource.getExtent();
+      map.getView().fit(ext, { padding: [60, 60, 60, 60], duration: 300, maxZoom: 13 });
+    }
 
-      let bearing = calcBearing(p1, p2);
-      if (state.status === 'cancelled') {
-        bearing = (bearing + 180) % 360;
+    function toggleFollow() {
+      followTruck = !followTruck;
+      updateFollowButton();
+    }
+
+    function updateFollowButton() {
+      const t = getT();
+      const btn = document.getElementById('followBtn');
+      btn.textContent = followTruck ? t.followOn : t.followOff;
+    }
+
+    // ====== Плавное движение броневика и поворот по кратчайшему углу ======
+    function normalizeDeltaAngle(delta) {
+      while (delta > 180) delta -= 360;
+      while (delta < -180) delta += 360;
+      return delta;
+    }
+
+    function updateTruckPosition(forceDom = false) {
+      const coords = state.routeCoords;
+      if (!coords || coords.length < 2) return;
+
+      const tRatio = Math.max(0, Math.min(1, state.progress / 100));
+      const exactIdx = tRatio * (coords.length - 1);
+      const idx = Math.floor(exactIdx);
+      const nextIdx = Math.min(coords.length - 1, idx + 1);
+      const frac = exactIdx - idx;
+
+      const p1 = coords[idx];
+      const p2 = coords[nextIdx];
+      const pos = [
+        p1[0] + (p2[0] - p1[0]) * frac,
+        p1[1] + (p2[1] - p1[1]) * frac
+      ];
+
+      truckOverlay.setPosition(toLonLat3857(pos));
+
+      // Расчёт курса по чуть более длинному вектору (чтобы не дёргалось)
+      const lookStep = Math.max(1, Math.floor(coords.length * 0.015));
+      const lookA = coords[Math.max(0, idx - (state.status === 'cancelled' ? 0 : 0))];
+      const lookB = coords[Math.min(coords.length - 1, idx + lookStep)];
+      const dy = lookB[0] - lookA[0];
+      const dx = (lookB[1] - lookA[1]) * Math.cos(pos[0] * Math.PI / 180);
+
+      if (Math.abs(dy) > 1e-6 || Math.abs(dx) > 1e-6) {
+        let bearing = Math.atan2(dx, dy) * 180 / Math.PI;
+        if (state.status === 'cancelled') bearing += 180; // Разворот назад при отмене
+
+        if (!hasTruckAngle) {
+          currentTruckAngle = bearing;
+          hasTruckAngle = true;
+        } else {
+          const delta = normalizeDeltaAngle(bearing - currentTruckAngle);
+          currentTruckAngle += delta * 0.2;
+        }
+        truckRotateEl.style.transform = `rotate(${currentTruckAngle}deg)`;
       }
 
-      truckMarker.setLatLng(pos);
-      const rotEl = truckMarker.getElement()?.querySelector('.truck-rotate');
-      if (rotEl) rotEl.style.transform = `rotate(${bearing}deg)`;
+      // Плавное редкое центрирование (раз в 1.5 сек), чтобы карта вообще не тряслась
+      const nowMs = performance.now();
+      if (followTruck && map && (nowMs - lastFollowUpdate > 1500)) {
+        lastFollowUpdate = nowMs;
+        map.getView().animate({ center: toLonLat3857(pos), duration: 600 });
+      }
 
-      if (followTruck && map) map.panTo(pos, { animate: true, duration: 0.4 });
-
-      const covered = Math.round(totalDistanceKm * t);
-      document.getElementById('uiProgressText').textContent = `Прогресс: ${Math.round(state.progress)}%`;
-      document.getElementById('uiDistanceText').textContent = `${covered} / ${totalDistanceKm} км`;
-      document.getElementById('uiProgressBar').style.width = `${state.progress}%`;
-      document.getElementById('adminProgressSlider').value = Math.round(state.progress);
-      document.getElementById('adminProgressLabel').textContent = `${Math.round(state.progress)}%`;
+      const pct = Math.round(state.progress);
+      if (forceDom || pct !== lastRoundedPct) {
+        lastRoundedPct = pct;
+        document.getElementById('uiProgressPct').textContent = pct;
+        document.getElementById('uiProgressBar').style.width = pct + '%';
+        const covered = Math.round((totalDistanceKm * pct) / 100);
+        document.getElementById('uiDistanceInfo').textContent = `${covered} / ${totalDistanceKm} ${getT().km}`;
+        if (isAdmin && !isAdminPreviewingClient) {
+          document.getElementById('inProgress').value = pct;
+          document.getElementById('inProgressVal').textContent = pct + '%';
+        }
+      }
     }
 
     function startMotionLoop() {
-      clearInterval(moveTimer);
-      moveTimer = setInterval(() => {
-        if (!state.isPlaying) return;
-        if (state.status === 'cancelled') {
-          if (state.progress > 0) {
-            state.progress = Math.max(0, state.progress - 0.04);
+      if (rafId) cancelAnimationFrame(rafId);
+      lastFrameTime = performance.now();
+
+      function tick(now) {
+        const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        if (state.isPlaying) {
+          if (state.status === 'in_transit' && state.progress < 100) {
+            state.progress = Math.min(100, state.progress + dt * 0.45);
             updateTruckPosition();
-          }
-        } else if (state.status === 'in_transit') {
-          if (state.progress < 100) {
-            state.progress = Math.min(100, state.progress + 0.025);
+          } else if (state.status === 'cancelled' && state.progress > 0) {
+            state.progress = Math.max(0, state.progress - dt * 0.55);
             updateTruckPosition();
           }
         }
-      }, 250);
+        rafId = requestAnimationFrame(tick);
+      }
+      rafId = requestAnimationFrame(tick);
     }
 
+    // ====== Обновление интерфейса и перевод ======
     function updateAllUI() {
       const c = COUNTRIES[state.country] || COUNTRIES.KZ;
-      document.getElementById('headerTitle').textContent = `Cash Solutions · ${c.name}`;
-      document.getElementById('uiDeliveryNumber').textContent = state.deliveryNumber;
-      document.getElementById('uiCourier').textContent = state.courier || 'Не указано';
-      document.getElementById('uiRecipient').textContent = state.recipient || 'Не указано';
-      document.getElementById('uiRecipientPhone').textContent = state.recipientPhone || '';
-      document.getElementById('uiFromCity').textContent = state.fromCity;
-      document.getElementById('uiToCity').textContent = state.toCity;
-      document.getElementById('uiImportantInfo').textContent = state.importantInfo || '';
-      document.getElementById('uiRoomBadge').textContent = currentRoomId;
+      const t = getT();
 
-      const photoBox = document.getElementById('uiPhotoContainer');
-      const photoImg = document.getElementById('uiInfoPhoto');
-      if (state.photoDataUrl) {
-        photoImg.src = state.photoDataUrl;
-        photoBox.classList.remove('hidden');
-      } else {
-        photoBox.classList.add('hidden');
-      }
+      document.getElementById('headerTitle').textContent = `Cash Solutions — ${c.name}`;
+      document.getElementById('headerSubtitle').textContent = t.subtitle;
+      document.getElementById('topYellowBanner').textContent = t.yellowBanner;
+      document.getElementById('cancelBanner').textContent = t.cancelBanner;
+      document.getElementById('secModalTitle').textContent = t.secTitle;
+      document.getElementById('secModalBody').textContent = t.secBody;
+      document.getElementById('secModalBtn').textContent = t.secBtn;
 
+      document.getElementById('lblDelivery').textContent = t.delivery;
+      document.getElementById('lblCollector').textContent = t.collector;
+      document.getElementById('lblRecipient').textContent = t.recipient;
+      document.getElementById('lblFrom').textContent = t.from;
+      document.getElementById('lblTo').textContent = t.to;
+      document.getElementById('lblProgress').textContent = t.progress;
+      document.getElementById('lblPhoto').textContent = t.photo;
+      document.getElementById('lblImportant').textContent = t.important;
+      document.getElementById('fitRouteBtn').textContent = t.fitRoute;
+      updateFollowButton();
+
+      document.getElementById('uiDeliveryId').textContent = state.deliveryId || c.defaultId;
+      document.getElementById('uiCollector').textContent = state.collector || t.notSpecified;
+      document.getElementById('uiRecipientName').textContent = state.recipientName || t.notSpecified;
+      document.getElementById('uiRecipientPhone').textContent = state.recipientPhone || '—';
+      document.getElementById('uiFrom').textContent = state.from || c.defaultFrom;
+      document.getElementById('uiTo').textContent = state.to || c.defaultTo;
+      document.getElementById('uiImportantText').textContent = state.importantText || t.defaultImportant;
+
+      // Статус
       const badge = document.getElementById('uiStatusBadge');
-      const cancelledBanner = document.getElementById('cancelledBanner');
+      const stText = t.statuses[state.status] || state.status;
+      badge.textContent = stText;
+      const cancelBanner = document.getElementById('cancelBanner');
+
       if (state.status === 'cancelled') {
-        badge.textContent = 'ОТМЕНА';
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-600 text-white uppercase';
-        cancelledBanner.classList.remove('hidden');
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-600 text-white shrink-0';
+        cancelBanner.classList.remove('hidden');
+      } else if (state.status === 'delayed') {
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 shrink-0';
+        cancelBanner.classList.add('hidden');
       } else if (state.status === 'delivered') {
-        badge.textContent = 'Доставлено';
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-600 text-white uppercase';
-        cancelledBanner.classList.add('hidden');
-      } else if (state.status === 'preparing') {
-        badge.textContent = 'Подготовка';
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 uppercase';
-        cancelledBanner.classList.add('hidden');
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 shrink-0';
+        cancelBanner.classList.add('hidden');
       } else {
-        badge.textContent = 'В пути';
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-600 text-white uppercase';
-        cancelledBanner.classList.add('hidden');
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 shrink-0';
+        cancelBanner.classList.add('hidden');
       }
 
+      // Фото
+      if (state.photoData) {
+        document.getElementById('photoCard').classList.remove('hidden');
+        document.getElementById('uiPhotoImg').src = state.photoData;
+      } else {
+        document.getElementById('photoCard').classList.add('hidden');
+      }
+    }
+
+    // ====== Автопоиск городов (Nominatim) ======
+    function handleCityAutocomplete(which, query) {
+      const box = document.getElementById(which === 'from' ? 'suggestFrom' : 'suggestTo');
+      clearTimeout(acTimers[which]);
+      if (!query || query.trim().length < 2) {
+        box.classList.add('hidden');
+        return;
+      }
+      acTimers[which] = setTimeout(async () => {
+        try {
+          const c = COUNTRIES[document.getElementById('inCountry').value] || COUNTRIES.KZ;
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=${c.code}&accept-language=${c.lang}&q=${encodeURIComponent(query.trim())}`;
+          const res = await fetch(url);
+          const list = await res.json();
+          if (!list || !list.length) {
+            box.classList.add('hidden');
+            return;
+          }
+          box.innerHTML = list.map(item => {
+            const label = item.display_name.split(',').slice(0, 2).join(', ');
+            const safeLabel = label.replace(/'/g, "\\'");
+            return `<div class="px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer border-b last:border-b-0 border-slate-100 dark:border-slate-800"
+                      onclick="selectCitySuggestion('${which}', '${safeLabel}', ${item.lat}, ${item.lon})">${label}</div>`;
+          }).join('');
+          box.classList.remove('hidden');
+        } catch (e) {
+          box.classList.add('hidden');
+        }
+      }, 350);
+    }
+
+    function selectCitySuggestion(which, label, lat, lon) {
+      if (which === 'from') {
+        document.getElementById('inFrom').value = label;
+        document.getElementById('suggestFrom').classList.add('hidden');
+        state.from = label;
+        state.fromCoords = [parseFloat(lat), parseFloat(lon)];
+      } else {
+        document.getElementById('inTo').value = label;
+        document.getElementById('suggestTo').classList.add('hidden');
+        state.to = label;
+        state.toCoords = [parseFloat(lat), parseFloat(lon)];
+      }
+      updateAllUI();
+      buildRoute(true);
+    }
+
+    // ====== Действия админа ======
+    function onCountryChange() {
+      const code = document.getElementById('inCountry').value;
+      const c = COUNTRIES[code] || COUNTRIES.KZ;
+      state.country = code;
+      state.from = c.defaultFrom;
+      state.to = c.defaultTo;
+      state.fromCoords = c.fromCoords;
+      state.toCoords = c.toCoords;
+      state.deliveryId = c.defaultId;
+      state.importantText = '';
+      fillAdminInputs();
+      updateMapLanguage();
+      updateAllUI();
+      buildRoute(true);
+      saveStateLocal();
+    }
+
+    function onManualProgress(val) {
+      state.progress = parseFloat(val);
+      document.getElementById('inProgressVal').textContent = Math.round(state.progress) + '%';
+      updateTruckPosition(true);
+      saveStateLocal();
+    }
+
+    function togglePlay() {
+      state.isPlaying = !state.isPlaying;
       document.getElementById('playPauseBtn').textContent = state.isPlaying ? 'Пауза' : 'Пуск';
-
-      // Скрытие админ-интерфейса для клиента
-      if (isClientLink) {
-        document.getElementById('adminLoginBtn').classList.add('hidden');
-        document.getElementById('clientViewToggleBtn').classList.add('hidden');
-        document.getElementById('adminPanel').classList.add('hidden');
-      } else if (isAdmin) {
-        const loginBtn = document.getElementById('adminLoginBtn');
-        loginBtn.textContent = 'Авторизовано';
-        loginBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold transition cursor-pointer';
-        document.getElementById('clientViewToggleBtn').classList.remove('hidden');
-        document.getElementById('adminPanel').classList.toggle('hidden', isAdminPreviewingClient);
-      }
-
-      updateTruckPosition();
+      saveStateLocal();
     }
 
-    function populateAdminForm() {
-      document.getElementById('adminCountry').value = state.country;
-      document.getElementById('adminDeliveryNumber').value = state.deliveryNumber;
-      document.getElementById('adminCourier').value = state.courier;
-      document.getElementById('adminStatus').value = state.status;
-      document.getElementById('adminRecipient').value = state.recipient;
-      document.getElementById('adminRecipientPhone').value = state.recipientPhone;
-      document.getElementById('adminFromCity').value = state.fromCity;
-      document.getElementById('adminToCity').value = state.toCity;
-      document.getElementById('adminImportantInfo').value = state.importantInfo;
-      document.getElementById('adminProgressSlider').value = Math.round(state.progress);
-      document.getElementById('adminProgressLabel').textContent = `${Math.round(state.progress)}%`;
+    function resetProgress() {
+      state.progress = 0;
+      updateTruckPosition(true);
+      saveStateLocal();
     }
 
-    function saveState() {
-      state.updatedAt = Date.now();
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        localStorage.setItem('g4s_live_' + currentRoomId, JSON.stringify(state));
-      } catch (e) {}
+    function handlePhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        state.photoData = ev.target.result;
+        updateAllUI();
+        saveStateLocal();
+      };
+      reader.readAsDataURL(file);
     }
 
-    function loadState() {
-      try {
-        const raw = localStorage.getItem('g4s_live_' + currentRoomId) || localStorage.getItem(STORAGE_KEY);
-        if (raw) state = Object.assign(state, JSON.parse(raw));
-      } catch (e) {}
+    function clearPhoto() {
+      state.photoData = '';
+      updateAllUI();
+      saveStateLocal();
     }
 
     function saveAdminChanges() {
-      state.country = document.getElementById('adminCountry').value;
-      state.deliveryNumber = document.getElementById('adminDeliveryNumber').value.trim() || state.deliveryNumber;
-      state.courier = document.getElementById('adminCourier').value.trim() || 'Не указано';
-      state.status = document.getElementById('adminStatus').value;
-      state.recipient = document.getElementById('adminRecipient').value.trim() || 'Не указано';
-      state.recipientPhone = document.getElementById('adminRecipientPhone').value.trim();
-
-      const newFrom = document.getElementById('adminFromCity').value.trim() || state.fromCity;
-      const newTo = document.getElementById('adminToCity').value.trim() || state.toCity;
-      const routeChanged = newFrom !== state.fromCity || newTo !== state.toCity;
-
-      state.fromCity = newFrom;
-      state.toCity = newTo;
-      state.importantInfo = document.getElementById('adminImportantInfo').value;
-      saveState();
+      state.country = document.getElementById('inCountry').value;
+      state.deliveryId = document.getElementById('inDeliveryId').value.trim();
+      state.collector = document.getElementById('inCollector').value.trim();
+      state.status = document.getElementById('inStatus').value;
+      state.recipientName = document.getElementById('inRecipientName').value.trim();
+      state.recipientPhone = document.getElementById('inRecipientPhone').value.trim();
+      state.from = document.getElementById('inFrom').value.trim();
+      state.to = document.getElementById('inTo').value.trim();
+      state.importantText = document.getElementById('inImportantText').value;
+      updateMapLanguage();
       updateAllUI();
-
-      if (routeChanged) {
-        geocodeAndRebuildRoute(newFrom, newTo);
-      } else {
-        showToast('Изменения сохранены');
-      }
-    }
-
-    async function geocodeAddress(query) {
-      const countryName = (COUNTRIES[state.country] || COUNTRIES.KZ).name;
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query + ', ' + countryName)}`;
-      const res = await fetch(url, { headers: { 'Accept-Language': 'ru' } });
-      const data = await res.json();
-      if (data && data[0]) {
-        return [parseFloat(data[0].lat), parseFloat(data[0].lon)];
-      }
-      return null;
-    }
-
-    async function geocodeAndRebuildRoute(fromQuery, toQuery) {
-      try {
-        const [fromRes, toRes] = await Promise.all([
-          geocodeAddress(fromQuery),
-          geocodeAddress(toQuery)
-        ]);
-        if (fromRes) state.fromCoords = fromRes;
-        if (toRes) state.toCoords = toRes;
-        saveState();
-        await loadRouteGeometry();
-        updateAllUI();
-        if (routePolyline && map) {
-          map.fitBounds(routePolyline.getBounds(), { padding: [40, 40] });
-        }
-        showToast(fromRes && toRes ? 'Маршрут по адресам обновлён!' : 'Изменения сохранены (часть адресов не найдена)');
-      } catch (e) {
-        showToast('Изменения сохранены (ошибка поиска адреса)');
-      }
-    }
-
-    // Автопоиск похожих городов и адресов при вводе
-    function setupCityAutocomplete(inputId, listId, isFrom) {
-      const input = document.getElementById(inputId);
-      const list = document.getElementById(listId);
-      let timer = null;
-
-      input.addEventListener('input', () => {
-        const query = input.value.trim();
-        clearTimeout(timer);
-        if (query.length < 2) {
-          list.classList.add('hidden');
-          list.innerHTML = '';
-          return;
-        }
-        timer = setTimeout(async () => {
-          try {
-            const countryName = (COUNTRIES[state.country] || COUNTRIES.KZ).name;
-            const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&q=${encodeURIComponent(query + ', ' + countryName)}`;
-            const res = await fetch(url, { headers: { 'Accept-Language': 'ru' } });
-            const items = await res.json();
-            if (!items || !items.length) {
-              list.classList.add('hidden');
-              list.innerHTML = '';
-              return;
-            }
-            list.innerHTML = items.map(item => {
-              const title = item.display_name.split(',').slice(0, 2).join(', ');
-              const sub = item.display_name.split(',').slice(2, 4).join(', ');
-              return `<button type="button" data-lat="${item.lat}" data-lon="${item.lon}" data-name="${title.replace(/"/g, '&quot;')}" class="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-700 border-b last:border-b-0 border-slate-100 dark:border-slate-700 cursor-pointer">
-                <div class="font-semibold text-slate-900 dark:text-white truncate">${title}</div>
-                ${sub ? `<div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${sub}</div>` : ''}
-              </button>`;
-            }).join('');
-            list.classList.remove('hidden');
-
-            list.querySelectorAll('button').forEach(btn => {
-              btn.addEventListener('click', async () => {
-                const name = btn.dataset.name;
-                const coords = [parseFloat(btn.dataset.lat), parseFloat(btn.dataset.lon)];
-                input.value = name;
-                list.classList.add('hidden');
-                if (isFrom) {
-                  state.fromCity = name;
-                  state.fromCoords = coords;
-                } else {
-                  state.toCity = name;
-                  state.toCoords = coords;
-                }
-                saveState();
-                await loadRouteGeometry();
-                updateAllUI();
-                if (routePolyline && map) {
-                  map.fitBounds(routePolyline.getBounds(), { padding: [40, 40] });
-                }
-              });
-            });
-          } catch (e) {
-            list.classList.add('hidden');
-          }
-        }, 350);
-      });
-
-      document.addEventListener('click', (e) => {
-        if (!input.contains(e.target) && !list.contains(e.target)) {
-          list.classList.add('hidden');
-        }
-      });
+      updateTruckPosition(true);
+      saveStateLocal();
+      showToast('Изменения сохранены');
     }
 
     function copyClientLink() {
       saveAdminChanges();
       const base = window.location.href.split('?')[0].split('#')[0];
       const url = `${base}?id=${encodeURIComponent(currentRoomId)}`;
-      const temp = document.createElement('textarea');
-      temp.value = url;
-      document.body.appendChild(temp);
-      temp.select();
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
       try {
         document.execCommand('copy');
         showToast('Короткая ссылка скопирована!');
       } catch (e) {
-        showToast('Скопируйте ссылку из адресной строки');
+        showToast('Ссылка: ' + url);
       }
-      document.body.removeChild(temp);
+      document.body.removeChild(ta);
     }
 
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      toast.textContent = msg;
-      toast.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
-    }
-
-    // ====== События ======
-    window.addEventListener('DOMContentLoaded', () => {
-      loadState();
+    // ====== Инициализация ======
+    window.onload = function () {
+      loadStateLocal();
       initMap();
-      loadRouteGeometry();
+      applyAdminVisibility();
       updateAllUI();
+      buildRoute(true);
       startMotionLoop();
-
-      document.getElementById('acceptSecurityBtn').addEventListener('click', () => {
-        document.getElementById('securityOverlay').classList.add('hidden');
-        setTimeout(() => map && map.invalidateSize(), 150);
-      });
-
-      document.getElementById('themeToggleBtn').addEventListener('click', () => {
-        document.documentElement.classList.toggle('dark');
-      });
-
-      document.getElementById('followBtn').addEventListener('click', () => {
-        followTruck = !followTruck;
-        document.getElementById('followBtn').textContent = followTruck ? 'Следить: ВКЛ' : 'Следить: ВЫКЛ';
-      });
-
-      document.getElementById('fitRouteBtn').addEventListener('click', () => {
-        followTruck = false;
-        document.getElementById('followBtn').textContent = 'Следить: ВЫКЛ';
-        map.fitBounds(routePolyline.getBounds(), { padding: [40, 40] });
-      });
-
-      document.getElementById('fitCountryBtn').addEventListener('click', () => {
-        followTruck = false;
-        document.getElementById('followBtn').textContent = 'Следить: ВЫКЛ';
-        const c = COUNTRIES[state.country] || COUNTRIES.KZ;
-        map.fitBounds(c.bounds);
-      });
-
-      document.getElementById('adminLoginBtn').addEventListener('click', () => {
-        if (isAdmin) {
-          isAdminPreviewingClient = false;
-          populateAdminForm();
-          updateAllUI();
-          return;
-        }
-        document.getElementById('adminLoginError').classList.add('hidden');
-        document.getElementById('adminPasswordInput').value = '';
-        document.getElementById('adminModal').classList.remove('hidden');
-        setTimeout(() => document.getElementById('adminPasswordInput').focus(), 50);
-      });
-
-      document.getElementById('closeAdminModalBtn').addEventListener('click', () => {
-        document.getElementById('adminModal').classList.add('hidden');
-      });
-
-      document.getElementById('submitAdminLoginBtn').addEventListener('click', () => {
-        const pass = document.getElementById('adminPasswordInput').value;
-        if (pass === ADMIN_PASSWORD) {
-          isAdmin = true;
-          isAdminPreviewingClient = false;
-          document.getElementById('adminModal').classList.add('hidden');
-          populateAdminForm();
-          updateAllUI();
-          setTimeout(() => map && map.invalidateSize(), 200);
-          showToast('Вход выполнен');
-        } else {
-          document.getElementById('adminLoginError').classList.remove('hidden');
-        }
-      });
-
-      document.getElementById('clientViewToggleBtn').addEventListener('click', () => {
-        isAdminPreviewingClient = !isAdminPreviewingClient;
-        document.getElementById('clientViewToggleBtn').textContent = isAdminPreviewingClient ? 'Вернуть админку' : 'Вид клиента';
-        updateAllUI();
-        setTimeout(() => map && map.invalidateSize(), 200);
-      });
-
-      document.getElementById('adminCountry').addEventListener('change', (e) => {
-        const c = COUNTRIES[e.target.value];
-        if (!c) return;
-        state.country = e.target.value;
-        state.fromCity = c.from;
-        state.toCity = c.to;
-        state.fromCoords = c.fromCoords;
-        state.toCoords = c.toCoords;
-        state.importantInfo = c.info;
-        populateAdminForm();
-        loadRouteGeometry();
-        updateAllUI();
-      });
-
-      document.getElementById('playPauseBtn').addEventListener('click', () => {
-        state.isPlaying = !state.isPlaying;
-        saveState();
-        updateAllUI();
-      });
-
-      document.getElementById('resetProgressBtn').addEventListener('click', () => {
-        state.progress = 0;
-        saveState();
-        updateTruckPosition();
-      });
-
-      document.getElementById('adminProgressSlider').addEventListener('input', (e) => {
-        state.progress = Number(e.target.value);
-        updateTruckPosition();
-      });
-
-      document.getElementById('adminPhotoInput').addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          state.photoDataUrl = reader.result;
-          saveState();
-          updateAllUI();
-          showToast('Фото добавлено');
-        };
-        reader.readAsDataURL(file);
-      });
-
-      document.getElementById('resetPhotoBtn').addEventListener('click', () => {
-        state.photoDataUrl = '';
-        document.getElementById('adminPhotoInput').value = '';
-        saveState();
-        updateAllUI();
-        showToast('Фото удалено');
-      });
-
-      document.getElementById('uiInfoPhoto').addEventListener('click', () => {
-        if (!state.photoDataUrl) return;
-        document.getElementById('lightboxImg').src = state.photoDataUrl;
-        document.getElementById('lightbox').classList.remove('hidden');
-      });
-
-      document.getElementById('lightbox').addEventListener('click', () => {
-        document.getElementById('lightbox').classList.add('hidden');
-      });
-
-      document.getElementById('saveAdminBtn').addEventListener('click', saveAdminChanges);
-      document.getElementById('copyClientLinkBtn').addEventListener('click', copyClientLink);
-      setupCityAutocomplete('adminFromCity', 'fromSuggestions', true);
-      setupCityAutocomplete('adminToCity', 'toSuggestions', false);
-    });
+    };
   </script>
 </body>
 </html>
