@@ -124,7 +124,12 @@
 
   <!-- БОЛЬШАЯ МИГАЮЩАЯ ПЛАШКА ПРИ ОТМЕНЕ РЕЙСА -->
   <div id="viewCancelBanner" class="hidden w-full status-cancel-blink px-4 py-3 text-center font-black uppercase tracking-wider text-sm sm:text-lg z-[1200] shrink-0 border-b-4 border-red-900">
-    <span id="viewCancelBannerText">ОТМЕНА РЕЙСА · ВОЗВРАТ В ТОЧКУ А</span>
+    <span id="viewCancelBannerText">ОТМЕНА по соображениям безопасности</span>
+  </div>
+
+  <!-- ПЛАШКА БЕЗОПАСНОСТИ ВВЕРХУ -->
+  <div id="topSafetyBanner" class="w-full bg-amber-400 border-b-2 border-amber-500 text-slate-950 px-3 py-2 text-center text-xs sm:text-sm font-black tracking-wide shrink-0 z-[1050] shadow-sm">
+    <span id="topSafetyBannerText">В целях безопасности экипажа местоположение отображается примерное</span>
   </div>
 
   <!-- ВЕРХНЯЯ ШАПКА -->
@@ -142,6 +147,9 @@
       </button>
       <button onclick="cycleMapLayer()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] sm:text-xs font-bold transition">
         <span id="btnLayerLabel">Схема</span>
+      </button>
+      <button id="btnToggleClientPreview" onclick="toggleAdminClientPreview()" class="hidden px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] sm:text-xs font-bold transition">
+        Вид клиента
       </button>
       <button id="btnAdminOpen" onclick="openAdminModal()" class="px-2.5 py-1.5 rounded-lg bg-g4s-red hover:bg-red-700 text-white text-[10px] sm:text-xs font-bold transition">
         <span id="btnAdminLabel">Вход для админа</span>
@@ -185,13 +193,9 @@
           </span>
         </div>
 
-        <!-- 6. ЭКИПАЖ / ТС И ИМЯ ИНКАССАТОРА -->
-        <div class="bg-white border border-gray-200 rounded-xl p-2.5 space-y-1.5 text-xs">
+        <!-- 6. ТОЛЬКО ДАННЫЕ ИНКАССАТОРА -->
+        <div class="bg-white border border-gray-200 rounded-xl p-2.5 text-xs">
           <div class="flex justify-between gap-2">
-            <span id="lblCrew" class="text-gray-400 font-semibold">Экипаж / ТС</span>
-            <span id="viewTruck" class="font-extrabold text-g4s-dark text-right">Броневик G4S #07</span>
-          </div>
-          <div class="flex justify-between gap-2 pt-1.5 border-t border-gray-100">
             <span id="lblCollector" class="text-gray-400 font-semibold">Инкассатор</span>
             <span id="viewCollector" class="font-extrabold text-g4s-dark text-right">Не указано</span>
           </div>
@@ -276,16 +280,10 @@
           </div>
         </div>
 
-        <!-- 4. СКОРОСТЬ И ETA -->
-        <div class="grid grid-cols-2 gap-2">
-          <div class="bg-white border border-gray-200 rounded-xl p-2 sm:p-2.5">
-            <div id="lblSpeed" class="text-[10px] font-bold uppercase text-gray-400">Скорость</div>
-            <div id="viewSpeed" class="text-xs sm:text-sm font-black text-g4s-dark mt-0.5">78 км/ч</div>
-          </div>
-          <div class="bg-white border border-gray-200 rounded-xl p-2 sm:p-2.5">
-            <div id="lblEta" class="text-[10px] font-bold uppercase text-gray-400">Прибытие (ETA)</div>
-            <div id="viewEta" class="text-xs sm:text-sm font-black text-g4s-dark mt-0.5">—</div>
-          </div>
+        <!-- 4. ТОЛЬКО ПРИБЫТИЕ (ETA) -->
+        <div class="bg-white border border-gray-200 rounded-xl p-2 sm:p-2.5">
+          <div id="lblEta" class="text-[10px] font-bold uppercase text-gray-400">Прибытие (ETA)</div>
+          <div id="viewEta" class="text-xs sm:text-sm font-black text-g4s-dark mt-0.5">—</div>
         </div>
 
         <!-- 5. КООРДИНАТЫ И ОБНОВЛЕНИЕ -->
@@ -417,16 +415,12 @@
             </div>
           </div>
 
-          <!-- ДАННЫЕ РЕЙСА -->
+          <!-- ДАННЫЕ ДОСТАВКИ -->
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
-            <div class="text-[10px] font-black uppercase text-gray-500">Данные рейса</div>
-            <input id="editTripId" type="text" oninput="onAdminFieldChange()" placeholder="Номер рейса" class="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs bg-white" />
-            <input id="editTruckInput" type="text" oninput="onAdminFieldChange()" placeholder="Экипаж / ТС" class="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs bg-white" />
-            <input id="editCollectorInput" type="text" oninput="onAdminFieldChange()" placeholder="Имя инкассатора" class="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs bg-white" />
-            <div class="flex items-center gap-2">
-              <label class="text-[10px] font-semibold text-gray-500 shrink-0">Скорость (км/ч):</label>
-              <input id="editSpeedInput" type="number" min="20" max="140" oninput="onAdminFieldChange()" class="w-20 rounded-lg border border-gray-300 px-2 py-1 text-xs bg-white font-bold" />
-            </div>
+            <div class="text-[10px] font-black uppercase text-gray-500">Данные доставки</div>
+            <input id="editTripId" type="text" oninput="onAdminFieldChange()" placeholder="Номер доставки" class="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs bg-white" />
+            <input id="editCollectorInput" type="text" oninput="onAdminFieldChange()" placeholder="Данные инкассатора (ФИО)" class="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs bg-white" />
+            <div class="text-[10px] text-gray-500 font-semibold">ID сессии админа: <span id="adminSessionLabel" class="font-mono text-gray-700">—</span></div>
           </div>
 
           <!-- ЗАГРУЗКА ФОТО -->
@@ -467,6 +461,32 @@
   <!-- МОДАЛЬНОЕ ОКНО УВЕЛИЧЕНИЯ ФОТО -->
   <div id="photoLightbox" onclick="closePhotoLightbox()" class="hidden fixed inset-0 bg-black/85 z-[2100] flex items-center justify-center p-4 cursor-pointer">
     <img id="lightboxImg" src="" alt="Фото инкассации" class="max-w-full max-h-full rounded-2xl shadow-2xl border-2 border-white/20" />
+  </div>
+
+  <!-- ПОЛНОЭКРАННОЕ УВЕДОМЛЕНИЕ О БЕЗОПАСНОСТИ (ПРИ ОТКРЫТИИ КЛИЕНТСКОЙ ССЫЛКИ) -->
+  <div id="securityNoticeModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[2500] flex items-center justify-center p-4 sm:p-6">
+    <div class="bg-white text-g4s-dark rounded-3xl shadow-2xl border border-gray-200 max-w-lg w-full p-6 sm:p-8 text-center space-y-5">
+      <div class="mx-auto w-14 h-14 rounded-2xl bg-g4s-red/10 text-g4s-red flex items-center justify-center shadow-inner">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.1 8.6-7.5 9.8-4.4-1.2-7.5-5.2-7.5-9.8V6L12 3z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01" />
+        </svg>
+      </div>
+      <div class="space-y-2">
+        <div class="inline-block px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-black uppercase tracking-wider">G4S Cash Solutions</div>
+        <h2 id="secNoticeTitle" class="text-lg sm:text-xl font-black text-g4s-dark leading-snug">Уведомление службы безопасности</h2>
+      </div>
+      <p id="secNoticeBody" class="text-xs sm:text-sm text-gray-600 leading-relaxed font-medium text-left bg-slate-50 border border-slate-200 rounded-2xl p-4 whitespace-pre-line">
+        В соответствии с внутренним регламентом безопасности и протоколами защиты инкассаторских перевозок на карте отображается ориентировочное (усреднённое) местоположение экипажа.
+
+        Точные GPS-координаты, детальный маршрут следования и время прохождения контрольных точек не раскрываются в целях обеспечения безопасности перевозимых ценностей, экипажа и получателя.
+
+        Актуальный статус рейса и ориентировочное время прибытия (ETA) обновляются в режиме онлайн.
+      </p>
+      <button id="secNoticeBtn" onclick="closeSecurityNotice()" class="w-full py-3.5 rounded-2xl bg-g4s-red hover:bg-red-700 text-white font-black text-sm uppercase tracking-wide shadow-lg transition">
+        Ознакомлен(а), перейти к трекингу
+      </button>
+    </div>
   </div>
 
   <!-- TOAST-УВЕДОМЛЕНИЕ -->
@@ -737,70 +757,107 @@
     const I18N = {
       ru: {
         subtitle: 'Онлайн-трекинг инкассации', trip: 'Рейс', from: 'Откуда', to: 'Куда',
-        progress: 'Прогресс', km: 'км', kmh: 'км/ч', speed: 'Скорость', eta: 'Прибытие (ETA)',
-        coords: 'GPS-координаты', updated: 'Обновлено', crew: 'Экипаж / ТС', collector: 'Инкассатор',
+        progress: 'Прогресс', km: 'км', eta: 'Прибытие (ETA)',
+        coords: 'GPS-координаты', updated: 'Обновлено', collector: 'Инкассатор',
         important: 'Важная информация', recipient: 'Получатель', notSet: 'Не указано',
         photoTitle: 'Фотоотчёт / экипаж', photoHint: 'Нажмите для увеличения',
         adminBtn: 'Вход для админа', statusInTransit: 'В пути', statusPaused: 'Пауза',
         statusDelivered: 'Доставлено', statusWaiting: 'Ожидание выезда', statusCancelled: 'ОТМЕНА',
-        cancelBanner: 'ОТМЕНА РЕЙСА · ВОЗВРАТ В ТОЧКУ А', dep: 'Выезд', arr: 'Прибытие',
+        cancelBanner: 'ОТМЕНА по соображениям безопасности', dep: 'Выезд', arr: 'Прибытие',
         arrived: 'Прибыл', followOn: 'Следить: ВКЛ', followOff: 'Следить: ВЫКЛ',
-        fitRoute: 'Весь маршрут', fitCountry: 'Вся страна'
+        fitRoute: 'Весь маршрут', fitCountry: 'Вся страна',
+        topSafety: 'В целях безопасности экипажа местоположение отображается примерное',
+        defaultNote: 'ВАЖНО!\n\nНе передавайте инструкции третьим лицам.\n\nИнформация, содержащаяся в них, является конфиденциальной и используется для подтверждения личности получателя.\n\nВ случае выявления факта передачи данных третьим лицам или несоответствия информации экспедитор вправе отменить доставку!\n\nБудьте внимательны, четко следуйте инструкциям, не забудьте документ удостоверяющий личность и кодовое слово.\n\nДоставка осуществляется в установленном порядке.',
+        secTitle: 'Уведомление службы безопасности',
+        secBody: 'В соответствии с внутренним регламентом безопасности и протоколами защиты инкассаторских перевозок на карте отображается ориентировочное (усреднённое) местоположение экипажа.\n\nТочные GPS-координаты, детальный маршрут следования и время прохождения контрольных точек не раскрываются в целях обеспечения безопасности перевозимых ценностей, экипажа и получателя.\n\nАктуальный статус рейса и ориентировочное время прибытия (ETA) обновляются в режиме онлайн.',
+        secBtn: 'Ознакомлен(а), перейти к трекингу'
       },
       ka: {
         subtitle: 'ინკასაციის ონლაინ-ტრეკინგი', trip: 'რეისი', from: 'საიდან', to: 'სად',
-        progress: 'პროგრესი', km: 'კმ', kmh: 'კმ/სთ', speed: 'სიჩქარე', eta: 'ჩასვლა (ETA)',
-        coords: 'GPS კოორდინატები', updated: 'განახლდა', crew: 'ეკიპაჟი / ტს', collector: 'ინკასატორი',
+        progress: 'პროგრესი', km: 'კმ', eta: 'ჩასვლა (ETA)',
+        coords: 'GPS კოორდინატები', updated: 'განახლდა', collector: 'ინკასატორი',
         important: 'მნიშვნელოვანი ინფორმაცია', recipient: 'მიმღები', notSet: 'არ არის მითითებული',
         photoTitle: 'ფოტოანგარიში / ეკიპაჟი', photoHint: 'დააჭირეთ გასადიდებლად',
         adminBtn: 'ადმინისტრატორი', statusInTransit: 'გზაშია', statusPaused: 'პაუზა',
         statusDelivered: 'ჩაბარებულია', statusWaiting: 'ელოდება გასვლას', statusCancelled: 'გაუქმებულია',
-        cancelBanner: 'რეისი გაუქმებულია · დაბრუნება A წერტილში', dep: 'გასვლა', arr: 'ჩასვლა',
+        cancelBanner: 'გაუქმება უსაფრთხოების მიზნით', dep: 'გასვლა', arr: 'ჩასვლა',
         arrived: 'ჩავიდა', followOn: 'დევნა: ჩართ', followOff: 'დევნა: გამორთ',
-        fitRoute: 'მთელი მარშრუტი', fitCountry: 'მთელი ქვეყანა'
+        fitRoute: 'მთელი მარშრუტი', fitCountry: 'მთელი ქვეყანა',
+        topSafety: 'ეკიპაჟის უსაფრთხოების მიზნით მდებარეობა ნაჩვენებია მიახლოებით',
+        defaultNote: 'მნიშვნელოვანი!\n\nარ გადასცეთ ინსტრუქციები მესამე პირებს.\n\nმათში მოცემული ინფორმაცია კონფიდენციალურია და გამოიყენება მიმღების ვინაობის დასადასტურებლად.\n\nმესამე პირებისთვის მონაცემების გადაცემის ან ინფორმაციის შეუსაბამობის შემთხვევაში ექსპედიტორს უფლება აქვს გააუქმოს მიწოდება!\n\nგთხოვთ, იქონიოთ პირადობის დამადასტურებელი დოკუმენტი და კოდური სიტყვა.',
+        secTitle: 'უსაფრთხოების სამსახურის შეტყობინება',
+        secBody: 'უსაფრთხოების შიდა რეგლამენტის შესაბამისად, რუკაზე ნაჩვენებია ეკიპაჟის მიახლოებითი მდებარეობა.\n\nზუსტი GPS კოორდინატები და დეტალური მარშრუტი არ საჯაროვდება ფასეულობების, ეკიპაჟისა და მიმღების უსაფრთხოების მიზნით.\n\nრეისის სტატუსი და სავარაუდო ჩასვლის დრო (ETA) განახლდება ონლაინ რეჟიმში.',
+        secBtn: 'გასაგებია, ტრეკინგზე გადასვლა'
       },
       hr: {
         subtitle: 'Online praćenje prijevoza', trip: 'Ruta', from: 'Polazište', to: 'Odredište',
-        progress: 'Napredak', km: 'km', kmh: 'km/h', speed: 'Brzina', eta: 'Dolazak (ETA)',
-        coords: 'GPS koordinate', updated: 'Ažurirano', crew: 'Posada / Vozilo', collector: 'Zaštitar / Kurir',
+        progress: 'Napredak', km: 'km', eta: 'Dolazak (ETA)',
+        coords: 'GPS koordinate', updated: 'Ažurirano', collector: 'Zaštitar / Kurir',
         important: 'Važna informacija', recipient: 'Primatelj', notSet: 'Nije navedeno',
         photoTitle: 'Fotoizvještaj / posada', photoHint: 'Kliknite za povećanje',
         adminBtn: 'Admin prijava', statusInTransit: 'U tijeku', statusPaused: 'Pauza',
         statusDelivered: 'Dostavljeno', statusWaiting: 'Čeka polazak', statusCancelled: 'OTKAZANO',
-        cancelBanner: 'RUTA OTKAZANA · POVRATAK NA TOČKU A', dep: 'Polazak', arr: 'Dolazak',
+        cancelBanner: 'OTKAZANO iz sigurnosnih razloga', dep: 'Polazak', arr: 'Dolazak',
         arrived: 'Stigao', followOn: 'Prati: UKLJ', followOff: 'Prati: ISKLJ',
-        fitRoute: 'Cijela ruta', fitCountry: 'Cijela zemlja'
+        fitRoute: 'Cijela ruta', fitCountry: 'Cijela zemlja',
+        topSafety: 'Radi sigurnosti posade lokacija je prikazana približno',
+        defaultNote: 'VAŽNO!\n\nNe prosljeđujte upute trećim osobama.\n\nInformacije su povjerljive i služe za potvrdu identiteta primatelja.\n\nU slučaju otkrivanja podataka trećim osobama ili neusklađenosti informacija, dostava može biti otkazana!\n\nPripremite osobni dokument i tajnu lozinku.',
+        secTitle: 'Obavijest sigurnosne službe',
+        secBody: 'Sukladno internim sigurnosnim protokolima, na karti je prikazana približna lokacija posade.\n\nTočne GPS koordinate i detaljna ruta ne otkrivaju se radi zaštite vrijednosti, posade i primatelja.\n\nStatus rute i procijenjeno vrijeme dolaska (ETA) ažuriraju se u stvarnom vremenu.',
+        secBtn: 'Razumijem, nastavi na praćenje'
       },
       me: {
         subtitle: 'Online praćenje transporta', trip: 'Ruta', from: 'Polazište', to: 'Odredište',
-        progress: 'Napredak', km: 'km', kmh: 'km/h', speed: 'Brzina', eta: 'Dolazak (ETA)',
-        coords: 'GPS koordinate', updated: 'Ažurirano', crew: 'Posada / Vozilo', collector: 'Zaštitar / Kurir',
+        progress: 'Napredak', km: 'km', eta: 'Dolazak (ETA)',
+        coords: 'GPS koordinate', updated: 'Ažurirano', collector: 'Zaštitar / Kurir',
         important: 'Važna informacija', recipient: 'Primalac', notSet: 'Nije navedeno',
         photoTitle: 'Fotoizvještaj / posada', photoHint: 'Kliknite za uvećanje',
         adminBtn: 'Admin prijava', statusInTransit: 'U toku', statusPaused: 'Pauza',
         statusDelivered: 'Dostavljeno', statusWaiting: 'Čeka polazak', statusCancelled: 'OTKAZANO',
-        cancelBanner: 'RUTA OTKAZANA · POVRATAK NA TAČKU A', dep: 'Polazak', arr: 'Dolazak',
+        cancelBanner: 'OTKAZANO iz bezbjednosnih razloga', dep: 'Polazak', arr: 'Dolazak',
         arrived: 'Stigao', followOn: 'Prati: UKLJ', followOff: 'Prati: ISKLJ',
-        fitRoute: 'Cijela ruta', fitCountry: 'Cijela država'
+        fitRoute: 'Cijela ruta', fitCountry: 'Cijela država',
+        topSafety: 'Radi bezbjednosti posade lokacija je prikazana približno',
+        defaultNote: 'VAŽNO!\n\nNe prosljeđujte uputstva trećim licima.\n\nInformacije su povjerljive i služe za potvrdu identiteta primaoca.\n\nU slučaju otkrivanja podataka trećim licima ili neusklađenosti informacija, dostava može biti otkazana!\n\nPripremite lični dokument i tajnu šifru.',
+        secTitle: 'Obavještenje bezbjednosne službe',
+        secBody: 'U skladu sa internim bezbjednosnim protokolima, na mapi je prikazana približna lokacija posade.\n\nTačne GPS koordinate i detaljna ruta ne otkrivaju se radi zaštite vrijednosti, posade i primaoca.\n\nStatus rute i procijenjeno vrijeme dolaska (ETA) ažuriraju se u realnom vremenu.',
+        secBtn: 'Razumijem, nastavi na praćenje'
       },
       sr: {
         subtitle: 'Онлајн праћење транспорта', trip: 'Рута', from: 'Полазиште', to: 'Одредиште',
-        progress: 'Напредак', km: 'км', kmh: 'км/ч', speed: 'Брзина', eta: 'Долазак (ETA)',
-        coords: 'GPS координате', updated: 'Ажурирано', crew: 'Посада / Возило', collector: 'Инкасатор / Курир',
+        progress: 'Напредак', km: 'км', eta: 'Долазак (ETA)',
+        coords: 'GPS координате', updated: 'Ажурирано', collector: 'Инкасатор / Курир',
         important: 'Важна информација', recipient: 'Прималац', notSet: 'Није наведено',
         photoTitle: 'Фотоизвештај / посада', photoHint: 'Кликните за увећање',
         adminBtn: 'Админ пријава', statusInTransit: 'У току', statusPaused: 'Пауза',
         statusDelivered: 'Достављено', statusWaiting: 'Чека полазак', statusCancelled: 'ОТКАЗАНО',
-        cancelBanner: 'РУТА ОТКАЗАНА · ПОВРАТАК У ТАЧКУ А', dep: 'Полазак', arr: 'Долазак',
+        cancelBanner: 'ОТКАЗАНО из безбедносних разлога', dep: 'Полазак', arr: 'Долазак',
         arrived: 'Стигао', followOn: 'Прати: УКЉ', followOff: 'Прати: ИСКЉ',
-        fitRoute: 'Цела рута', fitCountry: 'Цела земља'
+        fitRoute: 'Цела рута', fitCountry: 'Цела земља',
+        topSafety: 'У циљу безбедности посаде локација је приказана приближно',
+        defaultNote: 'ВАЖНО!\n\nНе прослеђујте упутства трећим лицима.\n\nИнформације су поверљиве и служе за потврду идентитета примаоца.\n\nУ случају откривања података трећим лицима или неусклађености информација, достава може бити отказана!\n\nПрипремите лични документ и тајну лозинку.',
+        secTitle: 'Обавештење службе безбедности',
+        secBody: 'У складу са интерним безбедносним протоколима, на мапи је приказана приближна локација посаде.\n\nТачне GPS координате и детаљна рута не откривају се ради заштите вредности, посаде и примаоца.\n\nСтатус руте и процењено време доласка (ETA) ажурирају се у реалном времену.',
+        secBtn: 'Разумем, настави на праћење'
       }
     };
 
-    const STORAGE_KEY = 'g4s_tracker_state_v5';
+    const ADMIN_ID_KEY = 'g4s_my_admin_id';
+    function getOrCreateAdminId() {
+      let id = '';
+      try { id = localStorage.getItem(ADMIN_ID_KEY) || ''; } catch (e) {}
+      if (!id) {
+        id = 'A' + Math.random().toString(36).slice(2, 8).toUpperCase();
+        try { localStorage.setItem(ADMIN_ID_KEY, id); } catch (e) {}
+      }
+      return id;
+    }
+    const MY_ADMIN_ID = getOrCreateAdminId();
+    const STORAGE_KEY = 'g4s_tracker_state_' + MY_ADMIN_ID;
     const ADMIN_PASSWORD = 'fog';
 
     let isAdmin = false;
+    let isAdminPreviewingClient = false;
     let isClientLinkMode = false;
     let autoFollow = true;
     let currentLayerIdx = 0;
@@ -862,7 +919,7 @@
       const idParam = params.get('id');
       if (idParam) return idParam.replace(/[^a-zA-Z0-9_-]/g, '');
       const cleanTrip = (state.tripId || '4821').replace(/[^a-zA-Z0-9_-]/g, '');
-      return cleanTrip || '4821';
+      return `${MY_ADMIN_ID}_${cleanTrip || '4821'}`;
     }
 
     function initLiveSync() {
@@ -1165,21 +1222,53 @@
       document.getElementById('lblTripCode').textContent = t.trip;
       document.getElementById('lblFrom').textContent = t.from;
       document.getElementById('lblTo').textContent = t.to;
-      document.getElementById('lblSpeed').textContent = t.speed;
+      const elLblSpeed = document.getElementById('lblSpeed');
+      if (elLblSpeed) elLblSpeed.textContent = t.speed;
       document.getElementById('lblEta').textContent = t.eta;
       document.getElementById('lblCoords').textContent = t.coords;
       document.getElementById('lblUpdated').textContent = t.updated;
-      document.getElementById('lblCrew').textContent = t.crew;
+      const elLblCrew = document.getElementById('lblCrew');
+      if (elLblCrew) elLblCrew.textContent = t.crew;
       const elLblCollector = document.getElementById('lblCollector');
       if (elLblCollector) elLblCollector.textContent = t.collector;
       document.getElementById('lblImportantTitle').textContent = t.important;
       document.getElementById('lblRecipientTitle').textContent = t.recipient;
       const elPhotoHint = document.getElementById('lblPhotoHint');
       if (elPhotoHint) elPhotoHint.textContent = t.photoHint;
-      document.getElementById('btnAdminLabel').textContent = t.adminBtn;
+      const btnAdminOpen = document.getElementById('btnAdminOpen');
+      const btnAdminLabel = document.getElementById('btnAdminLabel');
+      const btnTogglePreview = document.getElementById('btnToggleClientPreview');
+      if (isAdmin) {
+        if (btnAdminLabel) btnAdminLabel.textContent = 'Авторизовано';
+        if (btnAdminOpen) {
+          btnAdminOpen.classList.remove('bg-g4s-red', 'hover:bg-red-700');
+          btnAdminOpen.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+        }
+        if (btnTogglePreview) {
+          btnTogglePreview.classList.remove('hidden');
+          btnTogglePreview.textContent = isAdminPreviewingClient ? 'Вернуться в админку' : 'Вид клиента';
+        }
+      } else {
+        if (btnAdminLabel) btnAdminLabel.textContent = t.adminBtn;
+        if (btnAdminOpen) {
+          btnAdminOpen.classList.add('bg-g4s-red', 'hover:bg-red-700');
+          btnAdminOpen.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+        }
+        if (btnTogglePreview) btnTogglePreview.classList.add('hidden');
+      }
       document.getElementById('btnFollow').textContent = autoFollow ? t.followOn : t.followOff;
       document.getElementById('btnFitCountry').textContent = t.fitCountry;
       document.getElementById('viewCancelBannerText').textContent = t.cancelBanner;
+      const elTopSafety = document.getElementById('topSafetyBannerText');
+      if (elTopSafety) elTopSafety.textContent = t.topSafety;
+      const elSessionLbl = document.getElementById('adminSessionLabel');
+      if (elSessionLbl) elSessionLbl.textContent = MY_ADMIN_ID;
+      const secTitle = document.getElementById('secNoticeTitle');
+      const secBody = document.getElementById('secNoticeBody');
+      const secBtn = document.getElementById('secNoticeBtn');
+      if (secTitle) secTitle.textContent = t.secTitle;
+      if (secBody) secBody.textContent = t.secBody;
+      if (secBtn) secBtn.textContent = t.secBtn;
 
       document.getElementById('viewTripId').textContent = state.tripId || '—';
       document.getElementById('viewPointA').textContent = state.pointA.name;
@@ -1191,15 +1280,15 @@
       const remainingKm = Math.max(0, routeTotalKm - traveledKm);
       document.getElementById('viewProgressText').textContent = `${t.progress}: ${Math.round(state.progress)}%`;
       document.getElementById('viewDistanceText').textContent = `${Math.round(traveledKm)} / ${Math.round(routeTotalKm)} ${t.km}`;
-      document.getElementById('viewProgressBar').style.width = `${state.progress}%`;
-
-      document.getElementById('viewSpeed').textContent = (state.isPlaying && state.progress > 0 && state.progress < 100) ? `${state.speedKmh} ${t.kmh}` : `0 ${t.kmh}`;
+      const elViewSpeed = document.getElementById('viewSpeed');
+      if (elViewSpeed) elViewSpeed.textContent = (state.isPlaying && state.progress > 0 && state.progress < 100) ? `${state.speedKmh} ${t.kmh}` : `0 ${t.kmh}`;
       document.getElementById('viewEta').textContent = formatEta(remainingKm);
 
       const cur = getPointAtProgress(state.progress);
       document.getElementById('viewCoords').textContent = `${cur.lat.toFixed(4)}, ${cur.lng.toFixed(4)}`;
       document.getElementById('viewUpdated').textContent = new Date(state.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      document.getElementById('viewTruck').textContent = state.truck;
+      const elViewTruck = document.getElementById('viewTruck');
+      if (elViewTruck) elViewTruck.textContent = state.truck;
       const elViewCollector = document.getElementById('viewCollector');
       if (elViewCollector) elViewCollector.textContent = (state.collectorName && state.collectorName.trim()) ? state.collectorName.trim() : t.notSet;
       document.getElementById('viewImportantText').textContent = state.note || '—';
@@ -1279,10 +1368,12 @@
       document.getElementById('editRecipientName').value = state.recipientName || '';
       document.getElementById('editRecipientPhone').value = state.recipientPhone || '';
       document.getElementById('editTripId').value = state.tripId || '';
-      document.getElementById('editTruckInput').value = state.truck || '';
+      const elTruck = document.getElementById('editTruckInput');
+      if (elTruck) elTruck.value = state.truck || '';
       const elCol = document.getElementById('editCollectorInput');
       if (elCol) elCol.value = state.collectorName || '';
-      document.getElementById('editSpeedInput').value = state.speedKmh || 78;
+      const elSpeed = document.getElementById('editSpeedInput');
+      if (elSpeed) elSpeed.value = state.speedKmh || 78;
       document.getElementById('editDepartureInput').value = state.departureTime || '';
       document.getElementById('editArrivalInput').value = state.arrivalTime || '';
       document.getElementById('editRealtimeMode').checked = !!state.realTimeMode;
@@ -1293,9 +1384,11 @@
       if (!COUNTRIES[countryKey]) return;
       state.country = countryKey;
       const c = COUNTRIES[countryKey];
+      const lang = I18N[c.lang] || I18N.ru;
       state.pointA = { ...c.cities[0] };
       state.pointB = { ...c.cities[1] };
       state.progress = 20;
+      if (lang.defaultNote) state.note = lang.defaultNote;
       saveState();
       populateAdminForm();
       fetchRealRoadRoute();
@@ -1396,8 +1489,22 @@
       document.getElementById('photoLightbox').classList.remove('hidden');
     }
     function closePhotoLightbox() { document.getElementById('photoLightbox').classList.add('hidden'); }
+    function closeSecurityNotice() {
+      const m = document.getElementById('securityNoticeModal');
+      if (m) m.classList.add('hidden');
+      if (map) setTimeout(() => map.invalidateSize(), 150);
+    }
 
     function openAdminModal() {
+      if (isAdmin) {
+        isAdminPreviewingClient = false;
+        document.body.classList.add('admin-mode');
+        document.getElementById('adminPanel').classList.remove('hidden');
+        populateAdminForm();
+        updateAllUI();
+        setTimeout(() => { if (map) map.invalidateSize(); }, 280);
+        return;
+      }
       document.getElementById('adminLoginError').classList.add('hidden');
       document.getElementById('adminPasswordInput').value = '';
       document.getElementById('adminModal').classList.remove('hidden');
@@ -1407,19 +1514,37 @@
       if (isClientLinkMode) return;
       if (document.getElementById('adminPasswordInput').value === ADMIN_PASSWORD) {
         isAdmin = true;
+        isAdminPreviewingClient = false;
         document.body.classList.add('admin-mode');
         document.getElementById('adminPanel').classList.remove('hidden');
         populateAdminForm();
+        updateAllUI();
         closeAdminModal();
         setTimeout(() => { if (map) map.invalidateSize(); }, 280);
       } else {
         document.getElementById('adminLoginError').classList.remove('hidden');
       }
     }
+    function toggleAdminClientPreview() {
+      if (!isAdmin) return;
+      isAdminPreviewingClient = !isAdminPreviewingClient;
+      if (isAdminPreviewingClient) {
+        document.body.classList.remove('admin-mode');
+        document.getElementById('adminPanel').classList.add('hidden');
+      } else {
+        document.body.classList.add('admin-mode');
+        document.getElementById('adminPanel').classList.remove('hidden');
+        populateAdminForm();
+      }
+      updateAllUI();
+      setTimeout(() => { if (map) map.invalidateSize(); }, 280);
+    }
     function logoutAdmin() {
       isAdmin = false;
+      isAdminPreviewingClient = false;
       document.body.classList.remove('admin-mode');
       document.getElementById('adminPanel').classList.add('hidden');
+      updateAllUI();
       setTimeout(() => { if (map) map.invalidateSize(); }, 280);
     }
 
@@ -1474,6 +1599,10 @@
       initMap();
       fetchRealRoadRoute();
       updateAllUI();
+      if (isClientLinkMode) {
+        const secModal = document.getElementById('securityNoticeModal');
+        if (secModal) secModal.classList.remove('hidden');
+      }
       setTimeout(() => map.invalidateSize(), 200);
     };
   </script>
