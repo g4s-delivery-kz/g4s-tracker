@@ -23,18 +23,75 @@
       50% { background-color: #7f1d1d; color: #fecaca; }
     }
     .vehicle-marker {
-      background: #dc2626;
-      border: 3px solid #fff;
-      border-radius: 9999px;
+      position: relative;
       width: 34px;
-      height: 34px;
+      height: 56px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
-      color: #fff;
-      font-weight: 800;
-      font-size: 11px;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+    }
+    .siren-bar {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 2px;
+      background: #0f172a;
+      padding: 2px 3px;
+      border-radius: 3px;
+      border: 1px solid #ffffff;
+      z-index: 3;
+      box-shadow: 0 0 8px rgba(0,0,0,0.6);
+    }
+    .siren-light {
+      width: 7px;
+      height: 5px;
+      border-radius: 1.5px;
+    }
+    .siren-red {
+      background: #ef4444;
+      animation: sirenRed 0.45s infinite alternate;
+    }
+    .siren-blue {
+      background: #3b82f6;
+      animation: sirenBlue 0.45s infinite alternate;
+    }
+    .siren-glow {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 54px;
+      height: 54px;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 1;
+      animation: sirenPulse 0.9s infinite;
+    }
+    @keyframes sirenRed {
+      0% { opacity: 1; box-shadow: 0 0 14px 5px rgba(239, 68, 68, 0.95); }
+      100% { opacity: 0.2; box-shadow: none; }
+    }
+    @keyframes sirenBlue {
+      0% { opacity: 0.2; box-shadow: none; }
+      100% { opacity: 1; box-shadow: 0 0 14px 5px rgba(59, 130, 246, 0.95); }
+    }
+    @keyframes sirenPulse {
+      0% { background: radial-gradient(circle, rgba(239,68,68,0.45) 0%, rgba(239,68,68,0) 70%); }
+      50% { background: radial-gradient(circle, rgba(59,130,246,0.45) 0%, rgba(59,130,246,0) 70%); }
+      100% { background: radial-gradient(circle, rgba(239,68,68,0.45) 0%, rgba(239,68,68,0) 70%); }
+    }
+    .vehicle-rotator {
+      width: 34px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.35s linear;
+      position: relative;
+      z-index: 2;
     }
     .city-marker {
       background: #0f172a;
@@ -176,13 +233,13 @@
       </div>
 
       <!-- Важная информация -->
-      <div class="bg-amber-50 border-2 border-amber-400 rounded-xl p-3.5 shadow-sm">
-        <div id="lblImportant" class="text-[11px] font-black text-amber-800 uppercase tracking-wider mb-2">Важная информация</div>
+      <div class="card bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+        <div id="lblImportant" class="text-[11px] font-black text-orange-500 uppercase tracking-wider mb-2">Важная информация</div>
         <div id="photoWrapper" class="hidden mb-3">
-          <img id="displayPhoto" src="" alt="Документ" onclick="openLightbox()" class="w-full rounded-lg border border-amber-300 cursor-pointer max-h-64 object-contain bg-white" />
-          <div id="lblZoomHint" class="text-[11px] text-amber-700 text-center mt-1 font-medium">Нажмите для увеличения</div>
+          <img id="displayPhoto" src="" alt="Документ" onclick="openLightbox()" class="w-full rounded-lg border border-slate-200 cursor-pointer max-h-64 object-contain bg-white" />
+          <div id="lblZoomHint" class="text-[11px] text-slate-500 text-center mt-1 font-medium">Нажмите для увеличения</div>
         </div>
-        <div id="displayNote" class="text-xs sm:text-[13px] text-slate-900 whitespace-pre-line leading-relaxed font-medium"></div>
+        <div id="displayNote" class="text-xs sm:text-[13px] text-black whitespace-pre-line leading-relaxed font-medium"></div>
       </div>
 
       <!-- Прибытие (ETA) -->
@@ -321,6 +378,7 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     let currentRoomId = urlParams.get('id') || '';
+    const isClientLink = urlParams.has('id') || (window.location.hash || '').includes('data=');
     const STORAGE_KEY = 'g4s_tracker_state_' + MY_ADMIN_ID;
 
     const DEFAULT_NOTE_RU = `ВАЖНО!
@@ -497,10 +555,24 @@
     let isAdminPreviewingClient = false;
     let followVehicle = true;
     let map, routeLine, vehicleMarker, startMarker, endMarker;
+    let routeCoords = [];
+    let currentRouteKey = '';
     let liveSyncChannel = null;
 
     function loadInitialState() {
       try {
+        // 1. Сначала пробуем прочитать данные прямо из ссылки клиента (#data=...)
+        const hash = window.location.hash || '';
+        const match = hash.match(/data=([^&]+)/);
+        if (match && match[1]) {
+          const decoded = decodeURIComponent(escape(atob(decodeURIComponent(match[1]))));
+          const parsed = JSON.parse(decoded);
+          if (parsed && typeof parsed === 'object') {
+            state = Object.assign({}, state, parsed);
+            return;
+          }
+        }
+        // 2. Иначе из localStorage комнаты или админа
         const roomData = currentRoomId ? localStorage.getItem('g4s_live_' + currentRoomId) : null;
         const ownData = localStorage.getItem(STORAGE_KEY);
         const raw = roomData || ownData;
@@ -536,11 +608,57 @@
       drawRoute();
     }
 
-    function getCurrentLatLng() {
+    async function loadRoadGeometry(c) {
+      const key = `${c.start[0]},${c.start[1]}_${c.end[0]},${c.end[1]}`;
+      if (currentRouteKey === key && routeCoords.length > 2) return;
+      currentRouteKey = key;
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${c.start[1]},${c.start[0]};${c.end[1]},${c.end[0]}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.routes && data.routes[0] && data.routes[0].geometry && data.routes[0].geometry.coordinates) {
+          routeCoords = data.routes[0].geometry.coordinates.map(pt => [pt[1], pt[0]]);
+          if (routeLine) routeLine.setLatLngs(routeCoords);
+          updateVehiclePosition();
+        }
+      } catch (e) {
+        routeCoords = [c.start, c.end];
+      }
+    }
+
+    function getPointAndBearing() {
       const c = COUNTRIES[state.country] || COUNTRIES.KZ;
+      const pts = routeCoords.length >= 2 ? routeCoords : [c.start, c.end];
       const p = Math.max(0, Math.min(100, Number(state.progress) || 0)) / 100;
-      const lat = c.start[0] + (c.end[0] - c.start[0]) * p;
-      const lng = c.start[1] + (c.end[1] - c.start[1]) * p;
+      const exactIdx = p * (pts.length - 1);
+      const i = Math.min(pts.length - 2, Math.floor(exactIdx));
+      const t = exactIdx - i;
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const lat = p1[0] + (p2[0] - p1[0]) * t;
+      const lng = p1[1] + (p2[1] - p1[1]) * t;
+      const dLat = p2[0] - p1[0];
+      const dLng = (p2[1] - p1[1]) * Math.cos((lat * Math.PI) / 180);
+      const angleRad = Math.atan2(dLng, dLat);
+      let bearing = (angleRad * 180) / Math.PI;
+      if (state.status === 'cancelled') bearing += 180;
+      return { lat, lng, bearing };
+    }
+
+    function updateVehiclePosition() {
+      if (!vehicleMarker) return;
+      const { lat, lng, bearing } = getPointAndBearing();
+      vehicleMarker.setLatLng([lat, lng]);
+      const el = vehicleMarker.getElement();
+      if (el) {
+        const rot = el.querySelector('.vehicle-rotator');
+        if (rot) rot.style.transform = `rotate(${bearing.toFixed(1)}deg)`;
+      }
+      if (followVehicle && map) map.panTo([lat, lng], { animate: true });
+    }
+
+    function getCurrentLatLng() {
+      const { lat, lng } = getPointAndBearing();
       return [lat, lng];
     }
 
@@ -552,7 +670,8 @@
       if (endMarker) map.removeLayer(endMarker);
       if (vehicleMarker) map.removeLayer(vehicleMarker);
 
-      routeLine = L.polyline([c.start, c.end], { color: '#dc2626', weight: 4, opacity: 0.85, dashArray: '8, 6' }).addTo(map);
+      const initialPts = routeCoords.length >= 2 && currentRouteKey === `${c.start[0]},${c.start[1]}_${c.end[0]},${c.end[1]}` ? routeCoords : [c.start, c.end];
+      routeLine = L.polyline(initialPts, { color: '#dc2626', weight: 4, opacity: 0.9 }).addTo(map);
       startMarker = L.marker(c.start, {
         icon: L.divIcon({ className: '', html: '<div class="city-marker">А</div>', iconSize: [26, 26], iconAnchor: [13, 13] })
       }).addTo(map);
@@ -560,10 +679,50 @@
         icon: L.divIcon({ className: '', html: '<div class="city-marker end">Б</div>', iconSize: [26, 26], iconAnchor: [13, 13] })
       }).addTo(map);
 
-      const pos = getCurrentLatLng();
-      vehicleMarker = L.marker(pos, {
-        icon: L.divIcon({ className: '', html: '<div class="vehicle-marker">G4S</div>', iconSize: [34, 34], iconAnchor: [17, 17] })
+      const { lat, lng, bearing } = getPointAndBearing();
+      vehicleMarker = L.marker([lat, lng], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="vehicle-marker">
+            <div class="siren-glow"></div>
+            <div class="vehicle-rotator" style="transform: rotate(${bearing.toFixed(1)}deg)">
+              <div class="siren-bar">
+                <div class="siren-light siren-red"></div>
+                <div class="siren-light siren-blue"></div>
+              </div>
+              <svg viewBox="0 0 36 64" width="34" height="56" xmlns="http://www.w3.org/2000/svg">
+                <!-- Боковые зеркала -->
+                <rect x="2" y="13" width="3" height="6" rx="1" fill="#0f172a" stroke="#ffffff" stroke-width="0.8"/>
+                <rect x="31" y="13" width="3" height="6" rx="1" fill="#0f172a" stroke="#ffffff" stroke-width="0.8"/>
+                <!-- Основной бронированный кузов (вид сверху) -->
+                <rect x="5" y="4" width="26" height="56" rx="5" fill="#0f172a" stroke="#ffffff" stroke-width="1.5"/>
+                <!-- Капот -->
+                <path d="M7 10 Q18 6 29 10 L28 16 H8 Z" fill="#1e293b"/>
+                <!-- Лобовое стекло -->
+                <path d="M8 16 H28 L26.5 22 H9.5 Z" fill="#38bdf8" opacity="0.9"/>
+                <!-- Крыша броневика -->
+                <rect x="8.5" y="22.5" width="19" height="31" rx="2.5" fill="#1e293b" stroke="#475569" stroke-width="0.8"/>
+                <!-- Красная фирменная полоса -->
+                <rect x="8.5" y="34" width="19" height="4" fill="#dc2626"/>
+                <!-- Надпись G4S на крыше -->
+                <text x="18" y="46.5" text-anchor="middle" fill="#ffffff" font-size="6.8" font-weight="900" font-family="sans-serif">G4S</text>
+                <!-- Заднее стекло -->
+                <rect x="10" y="54.5" width="16" height="2.5" rx="0.8" fill="#38bdf8" opacity="0.7"/>
+                <!-- Передние фары -->
+                <rect x="7" y="4.8" width="5" height="2" rx="0.8" fill="#fde047"/>
+                <rect x="24" y="4.8" width="5" height="2" rx="0.8" fill="#fde047"/>
+                <!-- Задние стоп-сигналы -->
+                <rect x="7" y="57.2" width="5" height="2" rx="0.8" fill="#ef4444"/>
+                <rect x="24" y="57.2" width="5" height="2" rx="0.8" fill="#ef4444"/>
+              </svg>
+            </div>
+          </div>`,
+          iconSize: [34, 56],
+          iconAnchor: [17, 28]
+        })
       }).addTo(map);
+
+      loadRoadGeometry(c);
     }
 
     function updateAllUI() {
@@ -635,21 +794,27 @@
 
       const loginBtn = document.getElementById('adminLoginBtn');
       const previewBtn = document.getElementById('previewToggleBtn');
-      if (isAdmin) {
+      const adminPanelEl = document.getElementById('adminPanel');
+      if (isClientLink && !isAdmin) {
+        // Для клиента по ссылке полностью скрываем вход в админку и все админ-элементы
+        loginBtn.classList.add('hidden');
+        previewBtn.classList.add('hidden');
+        adminPanelEl.classList.add('hidden');
+      } else if (isAdmin) {
+        loginBtn.classList.remove('hidden');
         loginBtn.textContent = 'Авторизовано';
         loginBtn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold';
         previewBtn.classList.remove('hidden');
         previewBtn.textContent = isAdminPreviewingClient ? 'Вернуться в админку' : 'Вид клиента';
       } else {
+        loginBtn.classList.remove('hidden');
         loginBtn.textContent = 'Вход для админа';
         loginBtn.className = 'bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold';
         previewBtn.classList.add('hidden');
       }
 
       if (vehicleMarker) {
-        const pos = getCurrentLatLng();
-        vehicleMarker.setLatLng(pos);
-        if (followVehicle && map) map.panTo(pos, { animate: true });
+        updateVehiclePosition();
       }
     }
 
@@ -701,6 +866,7 @@
     }
 
     function openAdminModal() {
+      if (isClientLink && !isAdmin) return;
       if (isAdmin) {
         isAdminPreviewingClient = false;
         document.getElementById('adminPanel').classList.remove('hidden');
@@ -820,8 +986,22 @@
 
     function copyClientLink() {
       saveAdminChanges();
-      const base = window.location.href.split('?')[0];
-      const url = `${base}?id=${encodeURIComponent(currentRoomId)}`;
+      const base = window.location.href.split('?')[0].split('#')[0];
+      const payload = {
+        country: state.country,
+        tripId: state.tripId,
+        courier: state.courier,
+        recipient: state.recipient,
+        recipientPhone: state.recipientPhone,
+        from: state.from,
+        to: state.to,
+        status: state.status,
+        progress: state.progress,
+        playing: state.playing,
+        note: state.note
+      };
+      const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+      const url = `${base}?id=${encodeURIComponent(currentRoomId)}#data=${encoded}`;
       navigator.clipboard.writeText(url).then(() => {
         showToast('Ссылка клиенту скопирована!');
       }).catch(() => {
@@ -855,7 +1035,10 @@
     } catch (e) {}
 
     setInterval(() => {
-      if (state.playing && state.status === 'moving' && state.progress < 100) {
+      if (state.status === 'cancelled' && state.progress > 0) {
+        state.progress = Math.max(0, Number(state.progress) - 0.12);
+        updateAllUI();
+      } else if (state.playing && state.status === 'moving' && state.progress < 100) {
         state.progress = Math.min(100, Number(state.progress) + 0.08);
         updateAllUI();
       }
