@@ -234,6 +234,18 @@
             <div id="uiProgressBar" class="h-full bg-red-600 rounded-full transition-all duration-150" style="width: 12%"></div>
           </div>
         </div>
+
+        <!-- Время выезда и время прибытия -->
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+          <div class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl p-2">
+            <div id="lblDepartureTime" class="text-[10px] font-bold uppercase text-slate-400">Время выезда</div>
+            <div id="uiDepartureTime" class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">—</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 rounded-xl p-2">
+            <div id="lblArrivalTime" class="text-[10px] font-bold uppercase text-slate-400">Время прибытия</div>
+            <div id="uiArrivalTime" class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">—</div>
+          </div>
+        </div>
       </div>
 
       <!-- Фото (если загружено) -->
@@ -318,6 +330,18 @@
             oninput="handleCityAutocomplete('to', this.value)"
             class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm" />
           <div id="suggestTo" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl shadow-xl z-50 max-h-40 overflow-y-auto text-xs"></div>
+        </div>
+
+        <!-- Время выезда и время прибытия -->
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Время выезда</label>
+            <input id="inDepartureTime" type="datetime-local" class="w-full px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Время прибытия</label>
+            <input id="inArrivalTime" type="datetime-local" class="w-full px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs" />
+          </div>
         </div>
 
         <!-- Прогресс и управление движением -->
@@ -444,6 +468,8 @@
         progress: 'Прогресс',
         photo: 'ФОТО ПОДТВЕРЖДЕНИЕ',
         important: 'ВАЖНАЯ ИНФОРМАЦИЯ',
+        departureTime: 'Время выезда',
+        arrivalTime: 'Время прибытия',
         notSpecified: 'Не указано',
         followOn: 'Следить: ВКЛ',
         followOff: 'Следить: ВЫКЛ',
@@ -473,6 +499,8 @@
         progress: 'პროგრესი',
         photo: 'ფოტო დადასტურება',
         important: 'მნიშვნელოვანი ინფორმაცია',
+        departureTime: 'გასვლის დრო',
+        arrivalTime: 'ჩასვლის დრო',
         notSpecified: 'არ არის მითითებული',
         followOn: 'მიყოლა: ჩართული',
         followOff: 'მიყოლა: გამორთული',
@@ -502,6 +530,8 @@
         progress: 'Napredak',
         photo: 'FOTOGRAFIJA',
         important: 'VAŽNA INFORMACIJA',
+        departureTime: 'Vrijeme polaska',
+        arrivalTime: 'Vrijeme dolaska',
         notSpecified: 'Nije navedeno',
         followOn: 'Prati: UKLJ',
         followOff: 'Prati: ISKLJ',
@@ -531,6 +561,8 @@
         progress: 'Napredak',
         photo: 'FOTOGRAFIJA',
         important: 'VAŽNA INFORMACIJA',
+        departureTime: 'Vreme polaska',
+        arrivalTime: 'Vreme dolaska',
         notSpecified: 'Nije navedeno',
         followOn: 'Prati: UKLJ',
         followOff: 'Prati: ISKLJ',
@@ -564,6 +596,8 @@
       recipientPhone: '',
       from: 'Алматы',
       to: 'Астана',
+      departureTime: '',
+      arrivalTime: '',
       fromCoords: [43.238949, 76.889709],
       toCoords: [51.160522, 71.470355],
       progress: 12,
@@ -700,6 +734,8 @@
       document.getElementById('inRecipientPhone').value = state.recipientPhone;
       document.getElementById('inFrom').value = state.from;
       document.getElementById('inTo').value = state.to;
+      document.getElementById('inDepartureTime').value = state.departureTime || '';
+      document.getElementById('inArrivalTime').value = state.arrivalTime || '';
       document.getElementById('inProgress').value = Math.round(state.progress);
       document.getElementById('inProgressVal').textContent = Math.round(state.progress) + '%';
       document.getElementById('inImportantText').value = state.importantText || getT().defaultImportant;
@@ -921,10 +957,13 @@
           const delta = normalizeDeltaAngle(bearing - currentTruckAngle);
           currentTruckAngle += delta * 0.2;
         }
+      }
+
+      if (truckRotateEl) {
         truckRotateEl.style.transform = `rotate(${currentTruckAngle}deg)`;
       }
 
-      // Плавное редкое центрирование (раз в 1.5 сек), чтобы карта вообще не тряслась
+      // Плавное редкое центрирование (раз в 1.5 сек), чтобы карта не тряслась
       const nowMs = performance.now();
       if (followTruck && map && (nowMs - lastFollowUpdate > 1500)) {
         lastFollowUpdate = nowMs;
@@ -934,15 +973,27 @@
       const pct = Math.round(state.progress);
       if (forceDom || pct !== lastRoundedPct) {
         lastRoundedPct = pct;
+        const t = getT();
+        const covered = Math.round((totalDistanceKm * state.progress) / 100);
         document.getElementById('uiProgressPct').textContent = pct;
-        document.getElementById('uiProgressBar').style.width = pct + '%';
-        const covered = Math.round((totalDistanceKm * pct) / 100);
-        document.getElementById('uiDistanceInfo').textContent = `${covered} / ${totalDistanceKm} ${getT().km}`;
-        if (isAdmin && !isAdminPreviewingClient) {
-          document.getElementById('inProgress').value = pct;
-          document.getElementById('inProgressVal').textContent = pct + '%';
-        }
+        document.getElementById('uiProgressBar').style.width = `${pct}%`;
+        document.getElementById('uiDistanceInfo').textContent = `${covered} / ${totalDistanceKm} ${t.km}`;
+        const inProg = document.getElementById('inProgress');
+        const inProgVal = document.getElementById('inProgressVal');
+        if (inProg) inProg.value = pct;
+        if (inProgVal) inProgVal.textContent = `${pct}%`;
       }
+    }
+
+    function formatScheduleTime(val) {
+      if (!val) return '—';
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return val;
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${dd}.${mm} ${hh}:${mi}`;
     }
 
     function startMotionLoop() {
@@ -954,9 +1005,22 @@
         lastFrameTime = now;
 
         if (state.isPlaying) {
-          if (state.status === 'in_transit' && state.progress < 100) {
-            state.progress = Math.min(100, state.progress + dt * 0.45);
-            updateTruckPosition();
+          if (state.status === 'in_transit') {
+            if (state.departureTime && state.arrivalTime) {
+              const startMs = new Date(state.departureTime).getTime();
+              const endMs = new Date(state.arrivalTime).getTime();
+              if (!isNaN(startMs) && !isNaN(endMs) && endMs > startMs) {
+                const ratio = (Date.now() - startMs) / (endMs - startMs);
+                state.progress = Math.max(0, Math.min(100, ratio * 100));
+                updateTruckPosition();
+              } else if (state.progress < 100) {
+                state.progress = Math.min(100, state.progress + dt * 0.45);
+                updateTruckPosition();
+              }
+            } else if (state.progress < 100) {
+              state.progress = Math.min(100, state.progress + dt * 0.45);
+              updateTruckPosition();
+            }
           } else if (state.status === 'cancelled' && state.progress > 0) {
             state.progress = Math.max(0, state.progress - dt * 0.55);
             updateTruckPosition();
@@ -988,6 +1052,8 @@
       document.getElementById('lblProgress').textContent = t.progress;
       document.getElementById('lblPhoto').textContent = t.photo;
       document.getElementById('lblImportant').textContent = t.important;
+      document.getElementById('lblDepartureTime').textContent = t.departureTime;
+      document.getElementById('lblArrivalTime').textContent = t.arrivalTime;
       document.getElementById('fitRouteBtn').textContent = t.fitRoute;
       updateFollowButton();
 
@@ -997,6 +1063,8 @@
       document.getElementById('uiRecipientPhone').textContent = state.recipientPhone || '—';
       document.getElementById('uiFrom').textContent = state.from || c.defaultFrom;
       document.getElementById('uiTo').textContent = state.to || c.defaultTo;
+      document.getElementById('uiDepartureTime').textContent = formatScheduleTime(state.departureTime);
+      document.getElementById('uiArrivalTime').textContent = formatScheduleTime(state.arrivalTime);
       document.getElementById('uiImportantText').textContent = state.importantText || t.defaultImportant;
 
       // Статус
@@ -1139,6 +1207,8 @@
       state.recipientPhone = document.getElementById('inRecipientPhone').value.trim();
       state.from = document.getElementById('inFrom').value.trim();
       state.to = document.getElementById('inTo').value.trim();
+      state.departureTime = document.getElementById('inDepartureTime').value;
+      state.arrivalTime = document.getElementById('inArrivalTime').value;
       state.importantText = document.getElementById('inImportantText').value;
       updateMapLanguage();
       updateAllUI();
