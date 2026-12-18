@@ -27,6 +27,11 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@7.5.2/ol.css" />
   <script src="https://cdn.jsdelivr.net/npm/ol@7.5.2/dist/ol.js"></script>
 
+  <!-- Firebase Compat SDK (Firestore + Auth) -->
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+
   <style>
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; font-family: 'Inter', system-ui, sans-serif; }
@@ -44,6 +49,15 @@
     }
     .siren-red { animation: sirenRed 0.6s linear infinite; }
     .siren-blue { animation: sirenBlue 0.6s linear infinite; }
+
+    /* Мигающая анимация для статуса и баннера отмены */
+    @keyframes cancelBlink {
+      0%, 100% { opacity: 1; background-color: #dc2626; }
+      50% { opacity: 0.45; background-color: #991b1b; }
+    }
+    .cancel-blink {
+      animation: cancelBlink 0.9s ease-in-out infinite;
+    }
 
     /* Плавный маркер броневика */
     .truck-marker {
@@ -159,7 +173,7 @@
   </div>
 
   <!-- Красная плашка отмены -->
-  <div id="cancelBanner" class="hidden shrink-0 bg-red-600 text-white text-center text-xs sm:text-sm font-extrabold py-2 px-3 z-20">
+  <div id="cancelBanner" class="hidden shrink-0 bg-red-600 text-white text-center text-xs sm:text-sm font-extrabold py-2 px-3 z-20 cancel-blink">
     ОТМЕНА по соображениям безопасности — экипаж возвращается в точку отправления
   </div>
 
@@ -182,22 +196,26 @@
     </div>
 
     <!-- Боковая панель -->
-    <aside class="w-full lg:w-[370px] shrink-0 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 overflow-y-auto custom-scroll p-3.5 space-y-3 z-20 max-h-[52vh] lg:max-h-none">
+    <aside class="w-full lg:w-[460px] xl:w-[500px] shrink-0 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 overflow-y-auto custom-scroll p-3.5 space-y-3 z-20 max-h-[52vh] lg:max-h-none">
 
-      <!-- Карточка доставки -->
-      <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5">
-        <div class="flex items-start justify-between gap-2 mb-2">
-          <div>
-            <div id="lblDelivery" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">ДОСТАВКА</div>
-            <div id="uiDeliveryId" class="text-base font-extrabold text-slate-900 dark:text-white">KZ-G4S-4821</div>
-          </div>
-          <span id="uiStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 shrink-0">
-            В пути
-          </span>
+      <!-- Фото подтверждение (над важной информацией) -->
+      <div id="photoCard" class="hidden bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5">
+        <div id="lblPhoto" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">ФОТО ПОДТВЕРЖДЕНИЕ</div>
+        <img id="uiPhotoImg" src="" alt="Фото подтверждение" onclick="openLightbox(this.src)" class="w-full max-h-56 object-cover rounded-xl cursor-pointer border border-slate-200 dark:border-slate-700" />
+      </div>
+
+      <!-- Блок ВАЖНАЯ ИНФОРМАЦИЯ (зафиксирован вверху: белый фон, чёрный текст, оранжевый заголовок) -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+        <div id="lblImportant" class="text-xs font-extrabold uppercase tracking-wider text-orange-500 mb-1.5">
+          ВАЖНАЯ ИНФОРМАЦИЯ
         </div>
-        <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200 dark:border-slate-700">
-          <span id="lblCollector" class="text-slate-500 dark:text-slate-400">Инкассатор</span>
-          <span id="uiCollector" class="font-semibold text-slate-800 dark:text-slate-200">Не указано</span>
+        <div id="uiImportantText" class="text-xs leading-relaxed text-black whitespace-pre-line font-medium">
+          ВАЖНО!
+Не передавайте инструкции третьим лицам.
+
+Информация, содержащаяся в системе, является конфиденциальной и используется для подтверждения личности получателя.
+
+В случае выявления факта передачи или несоответствия информации служба безопасности может отменить доставку!
         </div>
       </div>
 
@@ -208,7 +226,7 @@
         <div id="uiRecipientPhone" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">—</div>
       </div>
 
-      <!-- Карточка маршрута А -> Б -->
+      <!-- Карточка маршрута А -> Б (адрес доставки) -->
       <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex items-center gap-2.5">
           <div class="w-6 h-6 rounded-full bg-slate-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">А</div>
@@ -248,24 +266,20 @@
         </div>
       </div>
 
-      <!-- Фото (если загружено) -->
-      <div id="photoCard" class="hidden bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3">
-        <div id="lblPhoto" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">ФОТО ПОДТВЕРЖДЕНИЕ</div>
-        <img id="uiPhotoImg" src="" alt="Фото" class="w-full h-40 object-cover rounded-xl cursor-pointer" onclick="openLightbox(this.src)" />
-      </div>
-
-      <!-- Блок ВАЖНАЯ ИНФОРМАЦИЯ (всегда белый фон, чёрный текст, оранжевый заголовок) -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-        <div id="lblImportant" class="text-xs font-extrabold uppercase tracking-wider text-orange-500 mb-1.5">
-          ВАЖНАЯ ИНФОРМАЦИЯ
+      <!-- Карточка доставки -->
+      <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <div id="lblDelivery" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">ДОСТАВКА</div>
+            <div id="uiDeliveryId" class="text-base font-extrabold text-slate-900 dark:text-white">KZ-G4S-4821</div>
+          </div>
+          <span id="uiStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 shrink-0">
+            В пути
+          </span>
         </div>
-        <div id="uiImportantText" class="text-xs leading-relaxed text-black whitespace-pre-line font-medium">
-          ВАЖНО!
-Не передавайте инструкции третьим лицам.
-
-Информация, содержащаяся в системе, является конфиденциальной и используется для подтверждения личности получателя.
-
-В случае выявления факта передачи или несоответствия информации служба безопасности может отменить доставку!
+        <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200 dark:border-slate-700">
+          <span id="lblCollector" class="text-slate-500 dark:text-slate-400">Инкассатор</span>
+          <span id="uiCollector" class="font-semibold text-slate-800 dark:text-slate-200">Не указано</span>
         </div>
       </div>
 
@@ -395,8 +409,87 @@
   </main>
 
   <script>
-    // ====== Конфигурация Firebase (вставьте свой объект для облачной синхронизации) ======
-    const MANUAL_FIREBASE_CONFIG = null;
+    // ====== Конфигурация Firebase (подключено) ======
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyC5igdhB8dKMRcddBkOtB2yYIYvpf33HKM",
+      authDomain: "g4s-tracker.firebaseapp.com",
+      projectId: "g4s-tracker",
+      storageBucket: "g4s-tracker.firebasestorage.app",
+      messagingSenderId: "635537607087",
+      appId: "1:635537607087:web:75bf0f111cd35fe0ea475a",
+      measurementId: "G-2K3TK37Q1S"
+    };
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'g4s-tracker';
+    let fbDb = null;
+    let fbUser = null;
+    let fbUnsubscribe = null;
+    let isRemoteUpdate = false;
+
+    async function initFirebaseSync() {
+      if (!MANUAL_FIREBASE_CONFIG || typeof firebase === 'undefined') return;
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(MANUAL_FIREBASE_CONFIG);
+        }
+        const auth = firebase.auth();
+        fbDb = firebase.firestore();
+
+        const cred = await auth.signInAnonymously();
+        fbUser = cred.user;
+
+        subscribeRoomFromCloud();
+      } catch (e) {
+        console.warn('Firebase init warning:', e);
+      }
+    }
+
+    function getRoomDocRef() {
+      return fbDb.collection('artifacts').doc(appId).collection('public').doc('data').collection('shipments').doc(currentRoomId);
+    }
+
+    function saveStateToCloud() {
+      if (!fbDb || !fbUser || isRemoteUpdate) return;
+      try {
+        const payload = { ...state, updatedAt: Date.now() };
+        getRoomDocRef().set(payload, { merge: true }).catch(err => console.warn('Cloud save error:', err));
+      } catch (e) {}
+    }
+
+    function subscribeRoomFromCloud() {
+      if (!fbDb || !fbUser) return;
+      if (fbUnsubscribe) fbUnsubscribe();
+
+      fbUnsubscribe = getRoomDocRef().onSnapshot((snap) => {
+        if (!snap.exists) return;
+        const remote = snap.data();
+        if (!remote) return;
+
+        isRemoteUpdate = true;
+        const prevFrom = JSON.stringify(state.fromCoords);
+        const prevTo = JSON.stringify(state.toCoords);
+        const prevCountry = state.country;
+
+        state = { ...state, ...remote };
+        saveStateLocal();
+
+        if (prevCountry !== state.country) {
+          updateMapLanguage();
+        }
+        updateAllUI();
+        if (isAdmin) fillAdminInputs();
+
+        const routeChanged = prevFrom !== JSON.stringify(state.fromCoords) || prevTo !== JSON.stringify(state.toCoords);
+        if (routeChanged) {
+          buildRoute(true);
+        } else {
+          updateTruckPosition(true);
+        }
+        isRemoteUpdate = false;
+      }, (err) => {
+        console.warn('Firestore snapshot error:', err);
+      });
+    }
 
     // ====== Словари стран и локализации ======
     const COUNTRIES = {
@@ -614,44 +707,50 @@
     let currentTruckAngle = 0;
     let hasTruckAngle = false;
     let lastFollowUpdate = 0;
+    let lastRoundedPct = -1;
     let rafId = null;
     let lastFrameTime = 0;
-    let lastRoundedPct = -1;
     let acTimers = { from: null, to: null };
 
+    // ====== Вспомогательные функции UI ======
     function getT() {
-      const lang = (COUNTRIES[state.country] || COUNTRIES.KZ).lang || 'ru';
-      return I18N[lang] || I18N.ru;
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.add('hidden'), 2600);
+      const c = COUNTRIES[state.country] || COUNTRIES.KZ;
+      return I18N[c.lang] || I18N.ru;
     }
 
     function closeSecurityModal() {
-      document.getElementById('securityModal').classList.add('hidden');
-    }
-
-    function toggleTheme() {
-      document.documentElement.classList.toggle('dark');
-      const isDark = document.documentElement.classList.contains('dark');
-      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+      const modal = document.getElementById('securityModal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function openLightbox(src) {
+      if (!src) return;
       document.getElementById('lightboxImg').src = src;
       document.getElementById('photoLightbox').classList.remove('hidden');
     }
 
-    // ====== Хранилище ======
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      const icon = document.getElementById('themeIcon');
+      if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    // ====== Хранилище (локальное + облако Firebase Firestore) ======
     function saveStateLocal() {
       try {
         localStorage.setItem('g4s_state_' + currentRoomId, JSON.stringify(state));
       } catch (e) {}
+      saveStateToCloud();
     }
 
     function loadStateLocal() {
@@ -662,6 +761,38 @@
           state = { ...state, ...parsed };
         }
       } catch (e) {}
+    }
+
+    function subscribeCloudUpdates() {
+      if (!db) return;
+      db.collection('rooms').doc(currentRoomId).onSnapshot((doc) => {
+        if (!doc.exists) return;
+        const data = doc.data();
+        const prevFrom = JSON.stringify(state.fromCoords);
+        const prevTo = JSON.stringify(state.toCoords);
+        const prevCountry = state.country;
+
+        state = { ...state, ...data };
+
+        try {
+          localStorage.setItem('g4s_state_' + currentRoomId, JSON.stringify(state));
+        } catch (e) {}
+
+        if (prevCountry !== state.country) {
+          updateMapLanguage();
+        }
+        updateAllUI();
+        if (isAdmin && !isAdminPreviewingClient) {
+          fillAdminInputs();
+        }
+        if (prevFrom !== JSON.stringify(state.fromCoords) || prevTo !== JSON.stringify(state.toCoords)) {
+          buildRoute(false);
+        } else {
+          updateTruckPosition(true);
+        }
+      }, (err) => {
+        console.warn('Firestore listen error:', err);
+      });
     }
 
     // ====== Админ вход / скрытие от клиента ======
@@ -1050,7 +1181,8 @@
       document.getElementById('lblFrom').textContent = t.from;
       document.getElementById('lblTo').textContent = t.to;
       document.getElementById('lblProgress').textContent = t.progress;
-      document.getElementById('lblPhoto').textContent = t.photo;
+      const lblPhoto = document.getElementById('lblPhoto');
+      if (lblPhoto) lblPhoto.textContent = t.photo;
       document.getElementById('lblImportant').textContent = t.important;
       document.getElementById('lblDepartureTime').textContent = t.departureTime;
       document.getElementById('lblArrivalTime').textContent = t.arrivalTime;
@@ -1074,7 +1206,7 @@
       const cancelBanner = document.getElementById('cancelBanner');
 
       if (state.status === 'cancelled') {
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-600 text-white shrink-0';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-600 text-white shrink-0 cancel-blink';
         cancelBanner.classList.remove('hidden');
       } else if (state.status === 'delayed') {
         badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 shrink-0';
@@ -1088,11 +1220,15 @@
       }
 
       // Фото
-      if (state.photoData) {
-        document.getElementById('photoCard').classList.remove('hidden');
-        document.getElementById('uiPhotoImg').src = state.photoData;
-      } else {
-        document.getElementById('photoCard').classList.add('hidden');
+      const photoCard = document.getElementById('photoCard');
+      const uiPhotoImg = document.getElementById('uiPhotoImg');
+      if (photoCard && uiPhotoImg) {
+        if (state.photoData) {
+          photoCard.classList.remove('hidden');
+          uiPhotoImg.src = state.photoData;
+        } else {
+          photoCard.classList.add('hidden');
+        }
       }
     }
 
@@ -1242,6 +1378,7 @@
       updateAllUI();
       buildRoute(true);
       startMotionLoop();
+      initFirebaseSync();
     };
   </script>
 </body>
