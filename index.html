@@ -210,7 +210,39 @@
           <div id="viewRecipientPhone" class="text-[11px] sm:text-xs font-bold text-blue-800 whitespace-nowrap"></div>
         </div>
 
-        <!-- 2. ВАЖНАЯ ИНФОРМАЦИЯ (ВСЕГДА РАЗВЁРНУТО + ФОТО ВНУТРИ) -->
+        <!-- 2. КАРТОЧКА МАРШРУТА А -> Б (ПЕРЕНЕСЕНА НАВЕРХ К ПОЛУЧАТЕЛЮ) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 sm:p-3.5 space-y-2.5">
+          <div class="flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-g4s-dark text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">А</span>
+            <div class="min-w-0 flex-1">
+              <div id="lblFrom" class="text-[10px] font-bold uppercase text-gray-400">Откуда</div>
+              <div id="viewPointA" class="text-xs sm:text-sm font-extrabold text-g4s-dark break-words">Алматы</div>
+              <div id="viewDepartureTime" class="text-[10px] sm:text-[11px] font-semibold text-gray-500"></div>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-g4s-red text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">Б</span>
+            <div class="min-w-0 flex-1">
+              <div id="lblTo" class="text-[10px] font-bold uppercase text-gray-400">Куда</div>
+              <div id="viewPointB" class="text-xs sm:text-sm font-extrabold text-g4s-dark break-words">Астана</div>
+              <div id="viewArrivalTime" class="text-[10px] sm:text-[11px] font-semibold text-gray-500"></div>
+            </div>
+          </div>
+
+          <!-- ПРОГРЕСС-БАР -->
+          <div class="pt-1">
+            <div class="flex justify-between items-center text-[11px] font-bold mb-1">
+              <span id="viewProgressText" class="text-g4s-dark">Прогресс: 25%</span>
+              <span id="viewDistanceText" class="text-gray-500">0 / 0 км</span>
+            </div>
+            <div class="w-full h-2.5 bg-gray-200 rounded-full overflow-hidden">
+              <div id="viewProgressBar" class="h-full bg-g4s-red rounded-full transition-all duration-300" style="width: 25%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. ВАЖНАЯ ИНФОРМАЦИЯ (ВСЕГДА РАЗВЁРНУТО + ФОТО ВНУТРИ) -->
         <div id="viewImportantBox" class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 shadow-sm space-y-2.5">
           <div>
             <div id="lblImportantTitle" class="text-[11px] font-black uppercase tracking-wider text-amber-800 mb-1">
@@ -248,54 +280,10 @@
           </div>
         </div>
 
-        <!-- 3. КАРТОЧКА МАРШРУТА А -> Б -->
-        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 sm:p-3.5 space-y-2.5">
-          <div class="flex items-start gap-2.5">
-            <span class="w-6 h-6 rounded-full bg-g4s-dark text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">А</span>
-            <div class="min-w-0 flex-1">
-              <div id="lblFrom" class="text-[10px] font-bold uppercase text-gray-400">Откуда</div>
-              <div id="viewPointA" class="text-xs sm:text-sm font-extrabold text-g4s-dark break-words">Алматы</div>
-              <div id="viewDepartureTime" class="text-[10px] sm:text-[11px] font-semibold text-gray-500"></div>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-2.5">
-            <span class="w-6 h-6 rounded-full bg-g4s-red text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">Б</span>
-            <div class="min-w-0 flex-1">
-              <div id="lblTo" class="text-[10px] font-bold uppercase text-gray-400">Куда</div>
-              <div id="viewPointB" class="text-xs sm:text-sm font-extrabold text-g4s-dark break-words">Астана</div>
-              <div id="viewArrivalTime" class="text-[10px] sm:text-[11px] font-semibold text-gray-500"></div>
-            </div>
-          </div>
-
-          <!-- ПРОГРЕСС-БАР -->
-          <div class="pt-1">
-            <div class="flex justify-between items-center text-[11px] font-bold mb-1">
-              <span id="viewProgressText" class="text-g4s-dark">Прогресс: 25%</span>
-              <span id="viewDistanceText" class="text-gray-500">0 / 0 км</span>
-            </div>
-            <div class="w-full h-2.5 bg-gray-200 rounded-full overflow-hidden">
-              <div id="viewProgressBar" class="h-full bg-g4s-red rounded-full transition-all duration-300" style="width: 25%"></div>
-            </div>
-          </div>
-        </div>
-
         <!-- 4. ТОЛЬКО ПРИБЫТИЕ (ETA) -->
         <div class="bg-white border border-gray-200 rounded-xl p-2 sm:p-2.5">
           <div id="lblEta" class="text-[10px] font-bold uppercase text-gray-400">Прибытие (ETA)</div>
           <div id="viewEta" class="text-xs sm:text-sm font-black text-g4s-dark mt-0.5">—</div>
-        </div>
-
-        <!-- 5. КООРДИНАТЫ И ОБНОВЛЕНИЕ -->
-        <div class="bg-white border border-gray-200 rounded-xl p-2 sm:p-2.5 flex items-center justify-between gap-2 text-[10px] sm:text-xs">
-          <div class="min-w-0">
-            <div id="lblCoords" class="font-bold uppercase text-gray-400 text-[9px] sm:text-[10px]">GPS-координаты</div>
-            <div id="viewCoords" class="font-mono font-bold text-g4s-dark truncate">43.2389, 76.8897</div>
-          </div>
-          <div class="text-right shrink-0">
-            <div id="lblUpdated" class="font-bold uppercase text-gray-400 text-[9px] sm:text-[10px]">Обновлено</div>
-            <div id="viewUpdated" class="font-mono font-bold text-emerald-600">--:--:--</div>
-          </div>
         </div>
 
         <!-- ==================== ПАНЕЛЬ АДМИНИСТРАТОРА (ВСЕ НА ГЛАВНОМ ЭКРАНЕ, БЕЗ ВКЛАДОК) ==================== -->
@@ -491,6 +479,90 @@
 
   <!-- TOAST-УВЕДОМЛЕНИЕ -->
   <div id="toast" class="hidden fixed bottom-4 right-4 z-[2200] bg-g4s-dark text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700"></div>
+
+  <!-- ПОДКЛЮЧЕНИЕ ОБЛАЧНОЙ БАЗЫ (FIREBASE) ДЛЯ РАБОТЫ 2–10 АДМИНОВ С РАЗНЫХ УСТРОЙСТВ -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'g4s-tracker-app';
+    let db = null;
+    let auth = null;
+    let cloudUser = null;
+    let unsubscribeRoom = null;
+
+    // ВСТАВЬ СЮДА СВОЙ firebaseConfig ИЗ КОНСОЛИ FIREBASE (см. инструкцию firebase_setup_guide.md)
+    const MANUAL_FIREBASE_CONFIG = null;
+    /*
+    Пример:
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "ВАШ_API_KEY",
+      authDomain: "ваш-проект.firebaseapp.com",
+      projectId: "ваш-проект",
+      storageBucket: "ваш-проект.appspot.com",
+      messagingSenderId: "123456789",
+      appId: "1:123456789:web:abcdef"
+    };
+    */
+
+    async function initCloudSync() {
+      let config = MANUAL_FIREBASE_CONFIG;
+      if (!config && typeof __firebase_config !== 'undefined') {
+        try { config = JSON.parse(__firebase_config); } catch (e) {}
+      }
+      if (!config) return; // Если конфиг не задан, работает локальный режим
+
+      try {
+        const app = initializeApp(config);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        cloudUser = auth.currentUser;
+        if (!cloudUser) return;
+
+        window.cloudSyncReady = true;
+        window.cloudSaveRoomState = async function (roomId, stateObj) {
+          if (!db || !cloudUser || !roomId) return;
+          try {
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'g4s_rooms', roomId);
+            await setDoc(ref, {
+              ...stateObj,
+              updatedAt: Date.now()
+            }, { merge: true });
+          } catch (err) {
+            console.warn('Cloud save error:', err);
+          }
+        };
+
+        window.cloudSubscribeRoom = function (roomId, onData) {
+          if (!db || !cloudUser || !roomId) return;
+          if (unsubscribeRoom) unsubscribeRoom();
+          const ref = doc(db, 'artifacts', appId, 'public', 'data', 'g4s_rooms', roomId);
+          unsubscribeRoom = onSnapshot(ref, (snap) => {
+            if (snap.exists()) {
+              onData(snap.data());
+            }
+          }, (err) => {
+            console.warn('Cloud listen error:', err);
+          });
+        };
+
+        if (typeof window.onCloudReady === 'function') {
+          window.onCloudReady();
+        }
+      } catch (e) {
+        console.warn('Firebase init error:', e);
+      }
+    }
+
+    initCloudSync();
+  </script>
 
   <script>
     // ==================== СПРАВОЧНИК СТРАН, ГОРОДОВ, СЁЛ И ЯЗЫКОВ ====================
@@ -942,46 +1014,18 @@
           } catch (err) {}
         }
       });
-    }
-
-    function applyIncomingState(nextState) {
-      if (!nextState) return;
-      const routeChanged =
-        nextState.country !== state.country ||
-        (nextState.pointA && (nextState.pointA.lat !== state.pointA.lat || nextState.pointA.lng !== state.pointA.lng)) ||
-        (nextState.pointB && (nextState.pointB.lat !== state.pointB.lat || nextState.pointB.lng !== state.pointB.lng));
-      state = Object.assign({}, state, nextState);
-      if (routeChanged) {
-        fetchRealRoadRoute();
-      } else {
-        updateMapGeometry();
-      }
-      updateAllUI();
-    }
-
-    function getCurrentCountry() { return COUNTRIES[state.country] || COUNTRIES.kz; }
-    function getT() { return I18N[getCurrentCountry().lang] || I18N.ru; }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
-    }
-
-    function saveState() {
-      state.updatedAt = Date.now();
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (currentRoomId) {
-          localStorage.setItem('g4s_live_' + currentRoomId, JSON.stringify(state));
+      // Подписка на облачную базу для клиента (работает с разных телефонов/ПК)
+      window.onCloudReady = function () {
+        if (isClientLinkMode && typeof window.cloudSubscribeRoom === 'function') {
+          window.cloudSubscribeRoom(currentRoomId, (cloudData) => {
+            if (!isAdmin) applyIncomingState(cloudData);
+          });
         }
-      } catch (e) {}
-      if (liveSyncChannel && isAdmin) {
-        try {
-          liveSyncChannel.postMessage({ type: 'STATE_UPDATE', payload: state });
-        } catch (e) {}
+      };
+      if (window.cloudSyncReady && isClientLinkMode && typeof window.cloudSubscribeRoom === 'function') {
+        window.cloudSubscribeRoom(currentRoomId, (cloudData) => {
+          if (!isAdmin) applyIncomingState(cloudData);
+        });
       }
     }
 
@@ -1225,8 +1269,10 @@
       const elLblSpeed = document.getElementById('lblSpeed');
       if (elLblSpeed) elLblSpeed.textContent = t.speed;
       document.getElementById('lblEta').textContent = t.eta;
-      document.getElementById('lblCoords').textContent = t.coords;
-      document.getElementById('lblUpdated').textContent = t.updated;
+      const elLblCoords = document.getElementById('lblCoords');
+      if (elLblCoords) elLblCoords.textContent = t.coords;
+      const elLblUpdated = document.getElementById('lblUpdated');
+      if (elLblUpdated) elLblUpdated.textContent = t.updated;
       const elLblCrew = document.getElementById('lblCrew');
       if (elLblCrew) elLblCrew.textContent = t.crew;
       const elLblCollector = document.getElementById('lblCollector');
@@ -1284,9 +1330,15 @@
       if (elViewSpeed) elViewSpeed.textContent = (state.isPlaying && state.progress > 0 && state.progress < 100) ? `${state.speedKmh} ${t.kmh}` : `0 ${t.kmh}`;
       document.getElementById('viewEta').textContent = formatEta(remainingKm);
 
-      const cur = getPointAtProgress(state.progress);
-      document.getElementById('viewCoords').textContent = `${cur.lat.toFixed(4)}, ${cur.lng.toFixed(4)}`;
-      document.getElementById('viewUpdated').textContent = new Date(state.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const elViewCoords = document.getElementById('viewCoords');
+      if (elViewCoords) {
+        const cur = getPointAtProgress(state.progress);
+        elViewCoords.textContent = `${cur.lat.toFixed(4)}, ${cur.lng.toFixed(4)}`;
+      }
+      const elViewUpdated = document.getElementById('viewUpdated');
+      if (elViewUpdated) {
+        elViewUpdated.textContent = new Date(state.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
       const elViewTruck = document.getElementById('viewTruck');
       if (elViewTruck) elViewTruck.textContent = state.truck;
       const elViewCollector = document.getElementById('viewCollector');
@@ -1507,22 +1559,22 @@
       }
       document.getElementById('adminLoginError').classList.add('hidden');
       document.getElementById('adminPasswordInput').value = '';
-      document.getElementById('adminModal').classList.remove('hidden');
-    }
-    function closeAdminModal() { document.getElementById('adminModal').classList.add('hidden'); }
-    function submitAdminLogin() {
-      if (isClientLinkMode) return;
-      if (document.getElementById('adminPasswordInput').value === ADMIN_PASSWORD) {
-        isAdmin = true;
-        isAdminPreviewingClient = false;
-        document.body.classList.add('admin-mode');
-        document.getElementById('adminPanel').classList.remove('hidden');
-        populateAdminForm();
-        updateAllUI();
-        closeAdminModal();
-        setTimeout(() => { if (map) map.invalidateSize(); }, 280);
-      } else {
-        document.getElementById('adminLoginError').classList.remove('hidden');
+    function saveState() {
+      state.updatedAt = Date.now();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (currentRoomId) {
+          localStorage.setItem('g4s_live_' + currentRoomId, JSON.stringify(state));
+        }
+      } catch (e) {}
+      if (liveSyncChannel && isAdmin) {
+        try {
+          liveSyncChannel.postMessage({ type: 'STATE_UPDATE', payload: state });
+        } catch (e) {}
+      }
+      // Мгновенная отправка в облако для всех клиентов с других устройств
+      if (isAdmin && currentRoomId && typeof window.cloudSaveRoomState === 'function') {
+        window.cloudSaveRoomState(currentRoomId, state);
       }
     }
     function toggleAdminClientPreview() {
