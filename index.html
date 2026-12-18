@@ -63,6 +63,18 @@
       color: #FFFFFF !important;
     }
 
+    /* Красно-синие мигалки на крыше машинки G4S */
+    @keyframes sirenRed {
+      0%, 49% { opacity: 1; filter: drop-shadow(0 0 6px #ef4444); }
+      50%, 100% { opacity: 0.25; filter: none; }
+    }
+    @keyframes sirenBlue {
+      0%, 49% { opacity: 0.25; filter: none; }
+      50%, 100% { opacity: 1; filter: drop-shadow(0 0 6px #3b82f6); }
+    }
+    .siren-red { animation: sirenRed 0.45s infinite; }
+    .siren-blue { animation: sirenBlue 0.45s infinite; }
+
     /* Тонкий скроллбар для боковой панели */
     .thin-scroll::-webkit-scrollbar { width: 5px; }
     .thin-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -219,6 +231,7 @@
  73lγGy54Ω
 2 9
 
+
 Вам представлены сопроводительные документы выше, необходимо будет озвучить номер на них.
 
 Полная сумма к получению :55 740 $
@@ -351,6 +364,13 @@
                 <span id="adminProgressLabel">25%</span>
               </div>
               <input id="progressSlider" type="range" min="0" max="100" step="0.5" value="25" oninput="onProgressSliderInput(this.value)" class="w-full accent-g4s-red" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] font-bold text-gray-500 mb-1">
+                <span>Скорость движения (анимация)</span>
+                <span id="adminMoveSpeedLabel">1.0x</span>
+              </div>
+              <input id="moveSpeedSlider" type="range" min="0.1" max="5" step="0.1" value="1" oninput="onMoveSpeedSliderInput(this.value)" class="w-full accent-blue-600" />
             </div>
           </div>
 
@@ -795,6 +815,7 @@
       progress: 25,
       isPlaying: true,
       speedKmh: 78,
+      moveSpeed: 1.0,
       truck: 'Броневик G4S #07',
       collectorName: '',
       note: `ВАЖНО!
@@ -816,6 +837,7 @@
  73lγGy54Ω
 2 9
 
+
 Вам представлены сопроводительные документы выше, необходимо будет озвучить номер на них.
 
 Полная сумма к получению :55 740 $
@@ -823,13 +845,62 @@
 Доставка осуществляется в  валюте: Доллар США`,
       recipientName: '',
       recipientPhone: '',
-      photoDataUrl: 'https://i.ibb.co/nxjMDd2/ink.jpg',
+      photoDataUrl: '',
       departureTime: '',
       arrivalTime: '',
       realTimeMode: false,
       statusOverride: 'auto',
       updatedAt: Date.now()
     };
+
+    // ==================== СИНХРОНИЗАЦИЯ В РЕАЛЬНОМ ВРЕМЕНИ (БЕЗ ПЕРЕЗАГРУЗКИ) ====================
+    let liveSyncChannel = null;
+    let currentRoomId = '';
+
+    function getRoomIdFromStateOrUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const idParam = params.get('id');
+      if (idParam) return idParam.replace(/[^a-zA-Z0-9_-]/g, '');
+      const cleanTrip = (state.tripId || '4821').replace(/[^a-zA-Z0-9_-]/g, '');
+      return cleanTrip || '4821';
+    }
+
+    function initLiveSync() {
+      currentRoomId = getRoomIdFromStateOrUrl();
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          if (liveSyncChannel) liveSyncChannel.close();
+          liveSyncChannel = new BroadcastChannel('g4s_live_' + currentRoomId);
+          liveSyncChannel.onmessage = (event) => {
+            if (!isAdmin && event.data && event.data.type === 'STATE_UPDATE') {
+              applyIncomingState(event.data.payload);
+            }
+          };
+        } catch (e) {}
+      }
+      window.addEventListener('storage', (e) => {
+        if (!isAdmin && (e.key === STORAGE_KEY || e.key === 'g4s_live_' + currentRoomId) && e.newValue) {
+          try {
+            applyIncomingState(JSON.parse(e.newValue));
+          } catch (err) {}
+        }
+      });
+    }
+
+    function applyIncomingState(nextState) {
+      if (!nextState) return;
+      const routeChanged =
+        nextState.country !== state.country ||
+        (nextState.pointA && (nextState.pointA.lat !== state.pointA.lat || nextState.pointA.lng !== state.pointA.lng)) ||
+        (nextState.pointB && (nextState.pointB.lat !== state.pointB.lat || nextState.pointB.lng !== state.pointB.lng));
+      state = Object.assign({}, state, nextState);
+      if (routeChanged) {
+        fetchRealRoadRoute();
+      } else {
+        updateMapGeometry();
+      }
+      updateAllUI();
+    }
 
     function getCurrentCountry() { return COUNTRIES[state.country] || COUNTRIES.kz; }
     function getT() { return I18N[getCurrentCountry().lang] || I18N.ru; }
@@ -844,17 +915,31 @@
 
     function saveState() {
       state.updatedAt = Date.now();
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (currentRoomId) {
+          localStorage.setItem('g4s_live_' + currentRoomId, JSON.stringify(state));
+        }
+      } catch (e) {}
+      if (liveSyncChannel && isAdmin) {
+        try {
+          liveSyncChannel.postMessage({ type: 'STATE_UPDATE', payload: state });
+        } catch (e) {}
+      }
     }
 
     function loadStateFromUrlOrStorage() {
       const params = new URLSearchParams(window.location.search);
+      const idParam = params.get('id');
       const d = params.get('d');
       const s = params.get('s');
-      if (s || d) {
+      if (idParam || s || d) {
         isClientLinkMode = true;
         try {
-          if (s) {
+          if (idParam) {
+            const savedRoom = localStorage.getItem('g4s_live_' + idParam) || localStorage.getItem(STORAGE_KEY);
+            if (savedRoom) state = Object.assign({}, state, JSON.parse(savedRoom));
+          } else if (s) {
             const m = JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
             state.country = m.c || state.country;
             state.tripId = m.t || state.tripId;
@@ -889,47 +974,18 @@
       if (isClientLinkMode && btnAdmin) btnAdmin.classList.add('hidden');
     }
     async function copyClientLink() {
-      // Компактная упаковка данных с короткими ключами
-      const mini = {
-        c: state.country,
-        t: state.tripId,
-        a: [state.pointA.name, Number(state.pointA.lat.toFixed(4)), Number(state.pointA.lng.toFixed(4))],
-        b: [state.pointB.name, Number(state.pointB.lat.toFixed(4)), Number(state.pointB.lng.toFixed(4))],
-        p: Math.round(state.progress),
-        pl: state.isPlaying ? 1 : 0,
-        sp: state.speedKmh,
-        tr: state.truck,
-        cl: state.collectorName || '',
-        n: state.note || '',
-        rn: state.recipientName || '',
-        rp: state.recipientPhone || '',
-        dt: state.departureTime || '',
-        at: state.arrivalTime || '',
-        rt: state.realTimeMode ? 1 : 0,
-        st: state.statusOverride || 'auto'
-      };
-      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(mini))))
-        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      currentRoomId = getRoomIdFromStateOrUrl();
+      saveState();
       const base = window.location.href.split('?')[0];
-      let finalLink = `${base}?s=${encoded}`;
+      const finalLink = `${base}?id=${encodeURIComponent(currentRoomId)}`;
 
-      showToast('Сокращаем ссылку...');
-      try {
-        const res = await fetch(`https://is.gd/create.php?format=simple&url=${encodeURIComponent(finalLink)}`);
-        if (res.ok) {
-          const shortUrl = (await res.text()).trim();
-          if (shortUrl.startsWith('http')) finalLink = shortUrl;
-        }
-      } catch (e) {
-        // Если сокращатель недоступен — останется сжатая ссылка ?s=...
-      }
       const ta = document.createElement('textarea');
       ta.value = finalLink;
       document.body.appendChild(ta);
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('Короткая ссылка клиенту скопирована!');
+      showToast(`Короткая ссылка скопирована: ?id=${currentRoomId}`);
     }
 
     function haversineKm(a, b) {
@@ -1007,6 +1063,9 @@
             <rect x="45" y="9" width="7" height="16" rx="2" fill="#93C5FD"/>
             <rect x="5" y="8" width="32" height="18" rx="2" fill="#B91C1C"/>
             <text x="21" y="21" text-anchor="middle" font-family="Inter,sans-serif" font-weight="900" font-size="11" fill="#FFFFFF">G4S</text>
+            <!-- Мигалки на крыше -->
+            <circle cx="38" cy="11" r="3.2" fill="#ef4444" class="siren-red"/>
+            <circle cx="38" cy="23" r="3.2" fill="#3b82f6" class="siren-blue"/>
           </svg>
         </div>`
       });
@@ -1194,6 +1253,10 @@
       if (slider) slider.value = state.progress;
       const lbl = document.getElementById('adminProgressLabel');
       if (lbl) lbl.textContent = `${Math.round(state.progress)}%`;
+      const speedSlider = document.getElementById('moveSpeedSlider');
+      if (speedSlider) speedSlider.value = state.moveSpeed || 1;
+      const speedLbl = document.getElementById('adminMoveSpeedLabel');
+      if (speedLbl) speedLbl.textContent = `${Number(state.moveSpeed || 1).toFixed(1)}x`;
       const btnPP = document.getElementById('btnPlayPause');
       if (btnPP) btnPP.textContent = state.isPlaying ? 'Пауза' : 'Пуск';
     }
@@ -1317,6 +1380,7 @@
     function togglePlayPause() { state.isPlaying = !state.isPlaying; saveState(); updateAllUI(); }
     function resetTrip() { state.progress = 0; state.statusOverride = 'auto'; saveState(); updateMapGeometry(); updateAllUI(); }
     function onProgressSliderInput(val) { state.progress = parseFloat(val); saveState(); updateMapGeometry(); updateAllUI(); }
+    function onMoveSpeedSliderInput(val) { state.moveSpeed = parseFloat(val) || 1; saveState(); updateAllUI(); }
 
     function onPhotoUpload(e) {
       const file = e.target.files[0];
@@ -1381,7 +1445,8 @@
         return;
       }
       if (state.isPlaying && state.progress < 100) {
-        state.progress = Math.min(100, state.progress + 0.06);
+        const step = 0.06 * (Number(state.moveSpeed) || 1);
+        state.progress = Math.min(100, state.progress + step);
         updateMapGeometry();
         updateAllUI();
       }
@@ -1401,6 +1466,7 @@
     window.onload = function () {
       try { applyTheme(localStorage.getItem('g4s_theme') === 'dark'); } catch (e) {}
       loadStateFromUrlOrStorage();
+      initLiveSync();
       if (!isClientLinkMode && state.progress >= 100 && state.statusOverride !== 'cancelled' && !state.realTimeMode) {
         state.progress = 15;
         state.isPlaying = true;
