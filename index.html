@@ -763,38 +763,6 @@
       } catch (e) {}
     }
 
-    function subscribeCloudUpdates() {
-      if (!db) return;
-      db.collection('rooms').doc(currentRoomId).onSnapshot((doc) => {
-        if (!doc.exists) return;
-        const data = doc.data();
-        const prevFrom = JSON.stringify(state.fromCoords);
-        const prevTo = JSON.stringify(state.toCoords);
-        const prevCountry = state.country;
-
-        state = { ...state, ...data };
-
-        try {
-          localStorage.setItem('g4s_state_' + currentRoomId, JSON.stringify(state));
-        } catch (e) {}
-
-        if (prevCountry !== state.country) {
-          updateMapLanguage();
-        }
-        updateAllUI();
-        if (isAdmin && !isAdminPreviewingClient) {
-          fillAdminInputs();
-        }
-        if (prevFrom !== JSON.stringify(state.fromCoords) || prevTo !== JSON.stringify(state.toCoords)) {
-          buildRoute(false);
-        } else {
-          updateTruckPosition(true);
-        }
-      }, (err) => {
-        console.warn('Firestore listen error:', err);
-      });
-    }
-
     // ====== Админ вход / скрытие от клиента ======
     function openAdminLogin() {
       document.getElementById('adminLoginError').classList.add('hidden');
@@ -1072,7 +1040,7 @@
 
       // Расчёт курса по чуть более длинному вектору (чтобы не дёргалось)
       const lookStep = Math.max(1, Math.floor(coords.length * 0.015));
-      const lookA = coords[Math.max(0, idx - (state.status === 'cancelled' ? 0 : 0))];
+      const lookA = coords[Math.max(0, idx)];
       const lookB = coords[Math.min(coords.length - 1, idx + lookStep)];
       const dy = lookB[0] - lookA[0];
       const dx = (lookB[1] - lookA[1]) * Math.cos(pos[0] * Math.PI / 180);
