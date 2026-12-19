@@ -422,7 +422,6 @@
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'g4s-tracker';
     let fbDb = null;
-    let fbUser = null;
     let fbUnsubscribe = null;
     let isRemoteUpdate = false;
 
@@ -432,15 +431,11 @@
         if (!firebase.apps.length) {
           firebase.initializeApp(MANUAL_FIREBASE_CONFIG);
         }
-        const auth = firebase.auth();
         fbDb = firebase.firestore();
-
-        const cred = await auth.signInAnonymously();
-        fbUser = cred.user;
-
         subscribeRoomFromCloud();
       } catch (e) {
         console.warn('Firebase init warning:', e);
+        showToast('Ошибка подключения к облаку: ' + e.message);
       }
     }
 
@@ -449,15 +444,20 @@
     }
 
     function saveStateToCloud() {
-      if (!fbDb || !fbUser || isRemoteUpdate) return;
+      if (!fbDb || isRemoteUpdate) return;
       try {
         const payload = { ...state, updatedAt: Date.now() };
-        getRoomDocRef().set(payload, { merge: true }).catch(err => console.warn('Cloud save error:', err));
-      } catch (e) {}
+        getRoomDocRef().set(payload, { merge: true }).catch(err => {
+          console.warn('Cloud save error:', err);
+          showToast('Ошибка сохранения в облако: ' + (err.message || err.code));
+        });
+      } catch (e) {
+        console.warn('Cloud save exception:', e);
+      }
     }
 
     function subscribeRoomFromCloud() {
-      if (!fbDb || !fbUser) return;
+      if (!fbDb) return;
       if (fbUnsubscribe) fbUnsubscribe();
 
       fbUnsubscribe = getRoomDocRef().onSnapshot((snap) => {
@@ -1289,9 +1289,26 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
-        state.photoData = ev.target.result;
-        updateAllUI();
-        saveStateLocal();
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 900;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxW) {
+            h = Math.round((h * maxW) / w);
+            w = maxW;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          state.photoData = canvas.toDataURL('image/jpeg', 0.72);
+          updateAllUI();
+          saveStateLocal();
+          showToast('Фото сжато и загружено');
+        };
+        img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     }
